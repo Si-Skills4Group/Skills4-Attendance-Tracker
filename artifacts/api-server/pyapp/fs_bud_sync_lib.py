@@ -12,7 +12,7 @@ standalone, developer-run staging script, not this app) -- every query here
 is a plain SELECT, and this module must never write to it.
 
 Source shape, confirmed via direct Fabric query: one row per
-(bud_learning_plan_id, functional_skill), only 4 distinct functional_skill
+(learner_reference, functional_skill), only 4 distinct functional_skill
 values exist ("English - Level 1/2", "Maths - Level 1/2"), and every plan
 present has either exactly 2 rows (one subject's L1+L2 pair) or exactly 4
 (both subjects) -- never an odd count. ABSENCE of a plan from this table
@@ -20,6 +20,14 @@ means "not tracked", NEVER "confirmed no requirement" -- run_preview only
 ever iterates plans actually present in the mirror table, and must never be
 changed to synthesise an absence-based proposal (e.g. auto-clearing a
 learner whose plan simply isn't in this feed).
+
+learner_reference is the BUD learner reference number (e.g. "BUD000470049"),
+NOT a bud_learner_link.bud_learning_plan_id -- confirmed via direct Fabric
+query that this feed's source tables (learning_functional_skill /
+learning_plan_version) use a separate, unrelated plan-id space from the one
+bud_learner_link is keyed on. Matching here goes straight to
+learners.learner_ref (see classify_plan), the same hard rule
+fs_requirement_lib.py's manual-upload path already uses.
 
 Required-flag derivation: a subject is still-required only if at least one
 of its rows has a status that is NOT 'complete' and NOT 'exempt' -- see
@@ -38,7 +46,7 @@ import json
 
 from fastapi import HTTPException, Request
 
-from . import bud_sync_lib, fs_requirement_lib
+from . import fs_requirement_lib
 from .audit import write_audit_log
 from .correlation import get_correlation_id
 
@@ -57,7 +65,7 @@ _JOB_SELECT = """
 """
 
 _ITEM_SELECT = """
-    SELECT i.id, i.sync_job_id AS "syncJobId", i.bud_learning_plan_id AS "budLearningPlanId",
+    SELECT i.id, i.sync_job_id AS "syncJobId", i.learner_reference AS "learnerReference",
            i.internal_learner_id AS "internalLearnerId", i.match_status AS "matchStatus",
            i.proposed_maths AS "proposedMaths", i.proposed_english AS "proposedEnglish",
            i.existing_maths AS "existingMaths", i.existing_english AS "existingEnglish",
@@ -78,10 +86,12 @@ _ITEM_SELECT = """
 
 def get_source_status(cur) -> dict:
     """Read-only snapshot used by the trial's status card. Matched/unmatched
-    are counted the same way classify_plan resolves a match: an existing
-    bud_learner_link row whose internal learner is not soft-deleted."""
+    are counted the same way classify_plan resolves a match: an existing,
+    non-deleted learner whose learner_ref equals the mirror row's
+    learner_reference -- see classify_plan's own docstring for why this is
+    a direct learners.learner_ref match, not a bud_learner_link join."""
     cur.execute(
-        'SELECT count(DISTINCT bud_learning_plan_id)::int AS "planCount", max(synced_at) AS "maxSyncedAt" '
+        'SELECT count(DISTINCT learner_reference)::int AS "planCount", max(synced_at) AS "maxSyncedAt" '
         "FROM bud_functional_skill_progress"
     )
     source = cur.fetchone()
@@ -91,10 +101,9 @@ def get_source_status(cur) -> dict:
     if source["planCount"]:
         cur.execute(
             """
-            SELECT count(DISTINCT p.bud_learning_plan_id)::int AS count
+            SELECT count(DISTINCT p.learner_reference)::int AS count
             FROM bud_functional_skill_progress p
-            JOIN bud_learner_link link ON link.bud_learning_plan_id = p.bud_learning_plan_id
-            JOIN learners l ON l.id = link.internal_learner_id AND l.deleted_at IS NULL
+            JOIN learners l ON l.learner_ref = p.learner_reference AND l.deleted_at IS NULL
             """
         )
         matched_count = cur.fetchone()["count"]
@@ -123,7 +132,7 @@ def get_source_status(cur) -> dict:
 def _fetch_progress_rows(cur) -> list[dict]:
     cur.execute(
         """
-        SELECT bud_learning_plan_id AS "budLearningPlanId", functional_skill AS "functionalSkill",
+        SELECT learner_reference AS "learnerReference", functional_skill AS "functionalSkill",
                subject, level, functional_skill_status AS "functionalSkillStatus",
                status_category AS "statusCategory", progress_ratio AS "progressRatio", synced_at AS "syncedAt"
         FROM bud_functional_skill_progress
@@ -159,11 +168,21 @@ def derive_subject_requirement(rows_for_subject: list[dict]) -> tuple[bool, list
     return still_required, warnings
 
 
-def classify_plan(cur, learning_plan_id: str, rows_for_plan: list[dict]) -> dict:
+def classify_plan(cur, learner_reference: str, rows_for_plan: list[dict]) -> dict:
     """Pure classification against current DB state -- never writes
-    anything. Returns a dict shaped for insertion into fs_bud_sync_item."""
+    anything. Returns a dict shaped for insertion into fs_bud_sync_item.
+
+    Matches via learners.learner_ref directly, not bud_learner_link --
+    confirmed by direct Fabric query that this feed's underlying plan id
+    comes from a separate dimensional model (learning_plan_version /
+    learning_apprentice_version) with its own, unrelated id space from the
+    one bud_learner_link.bud_learning_plan_id is keyed on. The only reliable
+    shared identifier is the BUD learner reference number
+    (learning_apprentice_version.learner_reference_number), which the sync
+    script resolves and stores as bud_functional_skill_progress.learner_reference
+    -- same hard rule as fs_requirement_lib.py's manual-upload path."""
     base_item: dict = {
-        "bud_learning_plan_id": learning_plan_id,
+        "learner_reference": learner_reference,
         "internal_learner_id": None,
         "proposed_maths": None,
         "proposed_english": None,
@@ -181,15 +200,11 @@ def classify_plan(cur, learning_plan_id: str, rows_for_plan: list[dict]) -> dict
         "warnings": [],
     }
 
-    link = bud_sync_lib._find_link_by_plan_id(cur, learning_plan_id)
-    if link is None:
+    learner = fs_requirement_lib._find_learner_by_ref(cur, learner_reference)
+    if learner is None:
         return {**base_item, "match_status": "unmatched"}
 
-    learner_id = link["internalLearnerId"]
-    cur.execute("SELECT id FROM learners WHERE id = %s AND deleted_at IS NULL", (learner_id,))
-    if not cur.fetchone():
-        return {**base_item, "match_status": "unmatched"}
-
+    learner_id = learner["id"]
     base_item["internal_learner_id"] = learner_id
 
     maths_rows = [r for r in rows_for_plan if r["subject"] == "math"]
@@ -235,7 +250,7 @@ def classify_plan(cur, learning_plan_id: str, rows_for_plan: list[dict]) -> dict
 
 _ITEM_INSERT_SQL = """
     INSERT INTO fs_bud_sync_item
-        (sync_job_id, bud_learning_plan_id, internal_learner_id, match_status,
+        (sync_job_id, learner_reference, internal_learner_id, match_status,
          proposed_maths, proposed_english, existing_maths, existing_english,
          existing_status, existing_source, source_subject_rows, warnings, approved)
     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, false)
@@ -263,18 +278,18 @@ def run_preview(cur, request: Request, session: dict) -> dict:
         rows = _fetch_progress_rows(cur)
         by_plan: dict[str, list[dict]] = {}
         for row in rows:
-            by_plan.setdefault(row["budLearningPlanId"], []).append(row)
+            by_plan.setdefault(row["learnerReference"], []).append(row)
 
         counts = {"new": 0, "changed": 0, "unchanged": 0, "unmatched": 0, "blocked_by_clear": 0}
 
         with cur.connection.transaction():
-            for plan_id, plan_rows in by_plan.items():
-                item = classify_plan(cur, plan_id, plan_rows)
+            for learner_reference, plan_rows in by_plan.items():
+                item = classify_plan(cur, learner_reference, plan_rows)
                 counts[item["match_status"]] += 1
                 cur.execute(
                     _ITEM_INSERT_SQL,
                     (
-                        job_id, plan_id, item["internal_learner_id"], item["match_status"],
+                        job_id, learner_reference, item["internal_learner_id"], item["match_status"],
                         item["proposed_maths"], item["proposed_english"],
                         item["existing_maths"], item["existing_english"],
                         item["existing_status"], item["existing_source"],
@@ -463,7 +478,7 @@ def run_commit(cur, job_id: int, item_ids: list[int], approval_reason: str, requ
 
     cur.execute(
         f"""
-        SELECT i.id, i.bud_learning_plan_id AS "budLearningPlanId", i.internal_learner_id AS "internalLearnerId",
+        SELECT i.id, i.learner_reference AS "learnerReference", i.internal_learner_id AS "internalLearnerId",
                i.match_status AS "matchStatus", i.proposed_maths AS "proposedMaths",
                i.proposed_english AS "proposedEnglish", i.existing_maths AS "existingMaths",
                i.existing_english AS "existingEnglish", i.existing_status AS "existingStatus", i.applied

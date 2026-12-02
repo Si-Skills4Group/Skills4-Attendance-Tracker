@@ -1,19 +1,20 @@
 """Bud Functional Skills requirement sync -- covers subject-derivation
 across all status categories (including the defensive odd-row-count and
-unknown-status warnings), matching via bud_learner_link (unmatched,
-soft-deleted learner), classification (new/changed/unchanged/
-blocked_by_clear, including against an existing manual_upload row and an
-existing bud_fs_sync row), preview job/item creation, bulk-approve partial
-success, commit staleness rejection (both the mirror-table-changed and the
-learner_fs_requirements-changed cases), a successful commit writing
+unknown-status warnings), matching via learners.learner_ref directly
+(unmatched, soft-deleted learner -- never a bud_learner_link join, see
+classify_plan's own docstring for why), classification (new/changed/
+unchanged/blocked_by_clear, including against an existing manual_upload row
+and an existing bud_fs_sync row), preview job/item creation, bulk-approve
+partial success, commit staleness rejection (both the mirror-table-changed
+and the learner_fs_requirements-changed cases), a successful commit writing
 source='bud_fs_sync', idempotent replay of a completed job, and job summary
 counts."""
 import pytest
 from fastapi import HTTPException
 
 from pyapp.fs_bud_sync_lib import (
-    bulk_approve_items, classify_plan, derive_subject_requirement, get_job_summary, get_source_status, list_items,
-    run_commit, run_preview, update_item,
+    bulk_approve_items, classify_plan, derive_subject_requirement, get_job_summary,
+    get_source_status, list_items, run_commit, run_preview, update_item,
 )
 from pyapp.fs_requirement_lib import REQUIREMENT_SELECT, _upsert_requirement
 
@@ -70,74 +71,66 @@ def _subject_row(subject: str, level: int, status_category: str, status: str | N
 
 
 class TestMatching:
-    def test_a_plan_with_no_link_is_unmatched(self, db):
+    def test_a_reference_matching_no_learner_is_unmatched(self, db):
         rows = [_subject_row("english", 1, "percentage"), _subject_row("english", 2, "exempt")]
-        item = classify_plan(db, "NO-SUCH-PLAN", rows)
+        item = classify_plan(db, "NO-SUCH-LEARNER-REF", rows)
         assert item["match_status"] == "unmatched"
         assert item["internal_learner_id"] is None
 
-    def test_a_plan_linked_to_a_soft_deleted_learner_is_unmatched(self, db, learner_factory):
-        learner = learner_factory()
-        db.execute("INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)", (learner["id"], "PLAN-DELETED"))
+    def test_a_reference_matching_a_soft_deleted_learner_is_unmatched(self, db, learner_factory):
+        learner = learner_factory(learner_ref="TEST-FS-DELETED")
         db.execute("UPDATE learners SET deleted_at = now() WHERE id = %s", (learner["id"],))
         try:
             rows = [_subject_row("math", 1, "percentage"), _subject_row("math", 2, "exempt")]
-            item = classify_plan(db, "PLAN-DELETED", rows)
+            item = classify_plan(db, "TEST-FS-DELETED", rows)
             assert item["match_status"] == "unmatched"
         finally:
-            db.execute("DELETE FROM bud_learner_link WHERE internal_learner_id = %s", (learner["id"],))
             db.execute("DELETE FROM learners WHERE id = %s", (learner["id"],))
 
 
 class TestClassification:
-    def test_a_matched_plan_with_no_existing_requirement_is_new(self, db, learner_factory):
-        learner = learner_factory()
-        db.execute("INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)", (learner["id"], "PLAN-NEW"))
+    def test_a_matched_reference_with_no_existing_requirement_is_new(self, db, learner_factory):
+        learner = learner_factory(learner_ref="TEST-FS-NEW")
         rows = [_subject_row("english", 1, "percentage"), _subject_row("english", 2, "exempt")]
-        item = classify_plan(db, "PLAN-NEW", rows)
+        item = classify_plan(db, learner["learner_ref"], rows)
         assert item["match_status"] == "new"
         assert item["proposed_english"] is True
         assert item["proposed_maths"] is False
 
     def test_a_matching_proposal_against_an_existing_requirement_is_unchanged(self, db, learner_factory, admin_user):
-        learner = learner_factory()
-        db.execute("INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)", (learner["id"], "PLAN-SAME"))
+        learner = learner_factory(learner_ref="TEST-FS-SAME")
         _upsert_requirement(db, learner["id"], False, True, "recorded", None, admin_user["userId"])
         rows = [_subject_row("english", 1, "percentage"), _subject_row("english", 2, "exempt")]
-        item = classify_plan(db, "PLAN-SAME", rows)
+        item = classify_plan(db, learner["learner_ref"], rows)
         assert item["match_status"] == "unchanged"
 
     def test_a_differing_proposal_against_an_existing_requirement_is_changed(self, db, learner_factory, admin_user):
-        learner = learner_factory()
-        db.execute("INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)", (learner["id"], "PLAN-CHANGED"))
+        learner = learner_factory(learner_ref="TEST-FS-CHANGED")
         _upsert_requirement(db, learner["id"], False, False, "recorded", None, admin_user["userId"])
         rows = [_subject_row("english", 1, "percentage"), _subject_row("english", 2, "exempt")]
-        item = classify_plan(db, "PLAN-CHANGED", rows)
+        item = classify_plan(db, learner["learner_ref"], rows)
         assert item["match_status"] == "changed"
 
     def test_overwriting_a_manual_upload_record_is_warned(self, db, learner_factory, admin_user):
-        learner = learner_factory()
-        db.execute("INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)", (learner["id"], "PLAN-MANUAL"))
+        learner = learner_factory(learner_ref="TEST-FS-MANUAL")
         _upsert_requirement(db, learner["id"], False, False, "recorded", None, admin_user["userId"], source="manual_upload")
         rows = [_subject_row("english", 1, "percentage"), _subject_row("english", 2, "exempt")]
-        item = classify_plan(db, "PLAN-MANUAL", rows)
+        item = classify_plan(db, learner["learner_ref"], rows)
         assert item["match_status"] == "changed"
         assert any("overwrite" in w for w in item["warnings"])
 
     def test_a_cleared_requirement_is_blocked_and_never_reinstated(self, db, learner_factory, admin_user):
-        learner = learner_factory()
-        db.execute("INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)", (learner["id"], "PLAN-CLEARED"))
+        learner = learner_factory(learner_ref="TEST-FS-CLEARED")
         _upsert_requirement(db, learner["id"], False, False, "cleared", None, admin_user["userId"])
         rows = [_subject_row("english", 1, "percentage"), _subject_row("english", 2, "exempt")]
-        item = classify_plan(db, "PLAN-CLEARED", rows)
+        item = classify_plan(db, learner["learner_ref"], rows)
         assert item["match_status"] == "blocked_by_clear"
 
     def test_a_matching_proposal_against_an_existing_bud_fs_sync_row_is_unchanged(self, db, learner_factory, admin_user):
-        learner = learner_factory()
-        db.execute("INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)", (learner["id"], "PLAN-ALREADY-SYNCED"))
+        learner = learner_factory(learner_ref="TEST-FS-ALREADY-SYNCED")
         _upsert_requirement(db, learner["id"], False, True, "recorded", None, admin_user["userId"], source="bud_fs_sync")
         rows = [_subject_row("english", 1, "percentage"), _subject_row("english", 2, "exempt")]
-        item = classify_plan(db, "PLAN-ALREADY-SYNCED", rows)
+        item = classify_plan(db, learner["learner_ref"], rows)
         assert item["match_status"] == "unchanged"
 
 
@@ -146,14 +139,13 @@ class TestPreview:
         self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
     ):
         learner = learner_factory()
-        row = bud_fs_progress_row_factory(subject="english", level=1, status_category="percentage", functional_skill_status="40%")
-        bud_fs_progress_row_factory(
-            bud_learning_plan_id=row["budLearningPlanId"], functional_skill="English - Level 2",
-            subject="english", level=2, status_category="exempt", functional_skill_status="Exempt",
+        row = bud_fs_progress_row_factory(
+            learner_reference=learner["learner_ref"], subject="english", level=1,
+            status_category="percentage", functional_skill_status="40%",
         )
-        db.execute(
-            "INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)",
-            (learner["id"], row["budLearningPlanId"]),
+        bud_fs_progress_row_factory(
+            learner_reference=row["learnerReference"], functional_skill="English - Level 2",
+            subject="english", level=2, status_category="exempt", functional_skill_status="Exempt",
         )
 
         job = run_preview(db, request_factory(admin_user), admin_user)
@@ -172,18 +164,17 @@ class TestBulkApprove:
         self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
     ):
         learner = learner_factory()
-        row = bud_fs_progress_row_factory(functional_skill="Maths - Level 1", subject="math", level=1, status_category="percentage")
-        bud_fs_progress_row_factory(
-            bud_learning_plan_id=row["budLearningPlanId"], functional_skill="Maths - Level 2",
-            subject="math", level=2, status_category="exempt",
+        row = bud_fs_progress_row_factory(
+            learner_reference=learner["learner_ref"], functional_skill="Maths - Level 1",
+            subject="math", level=1, status_category="percentage",
         )
-        db.execute(
-            "INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)",
-            (learner["id"], row["budLearningPlanId"]),
+        bud_fs_progress_row_factory(
+            learner_reference=row["learnerReference"], functional_skill="Maths - Level 2",
+            subject="math", level=2, status_category="exempt",
         )
         unmatched_row = bud_fs_progress_row_factory(subject="english", level=1, status_category="percentage")
         bud_fs_progress_row_factory(
-            bud_learning_plan_id=unmatched_row["budLearningPlanId"], functional_skill="English - Level 2",
+            learner_reference=unmatched_row["learnerReference"], functional_skill="English - Level 2",
             subject="english", level=2, status_category="exempt",
         )
 
@@ -205,14 +196,12 @@ class TestCommit:
         self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
     ):
         learner = learner_factory()
-        row = bud_fs_progress_row_factory(subject="english", level=1, status_category="percentage")
-        bud_fs_progress_row_factory(
-            bud_learning_plan_id=row["budLearningPlanId"], functional_skill="English - Level 2",
-            subject="english", level=2, status_category="exempt",
+        row = bud_fs_progress_row_factory(
+            learner_reference=learner["learner_ref"], subject="english", level=1, status_category="percentage",
         )
-        db.execute(
-            "INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)",
-            (learner["id"], row["budLearningPlanId"]),
+        bud_fs_progress_row_factory(
+            learner_reference=row["learnerReference"], functional_skill="English - Level 2",
+            subject="english", level=2, status_category="exempt",
         )
 
         job = run_preview(db, request_factory(admin_user), admin_user)
@@ -233,14 +222,13 @@ class TestCommit:
         self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
     ):
         learner = learner_factory()
-        row = bud_fs_progress_row_factory(functional_skill="Maths - Level 1", subject="math", level=1, status_category="percentage")
-        bud_fs_progress_row_factory(
-            bud_learning_plan_id=row["budLearningPlanId"], functional_skill="Maths - Level 2",
-            subject="math", level=2, status_category="exempt",
+        row = bud_fs_progress_row_factory(
+            learner_reference=learner["learner_ref"], functional_skill="Maths - Level 1",
+            subject="math", level=1, status_category="percentage",
         )
-        db.execute(
-            "INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)",
-            (learner["id"], row["budLearningPlanId"]),
+        bud_fs_progress_row_factory(
+            learner_reference=row["learnerReference"], functional_skill="Maths - Level 2",
+            subject="math", level=2, status_category="exempt",
         )
 
         job = run_preview(db, request_factory(admin_user), admin_user)
@@ -256,14 +244,12 @@ class TestCommit:
         self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
     ):
         learner = learner_factory()
-        row = bud_fs_progress_row_factory(subject="english", level=1, status_category="percentage")
-        bud_fs_progress_row_factory(
-            bud_learning_plan_id=row["budLearningPlanId"], functional_skill="English - Level 2",
-            subject="english", level=2, status_category="exempt",
+        row = bud_fs_progress_row_factory(
+            learner_reference=learner["learner_ref"], subject="english", level=1, status_category="percentage",
         )
-        db.execute(
-            "INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)",
-            (learner["id"], row["budLearningPlanId"]),
+        bud_fs_progress_row_factory(
+            learner_reference=row["learnerReference"], functional_skill="English - Level 2",
+            subject="english", level=2, status_category="exempt",
         )
 
         job = run_preview(db, request_factory(admin_user), admin_user)
@@ -283,14 +269,12 @@ class TestCommit:
         self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
     ):
         learner = learner_factory()
-        row = bud_fs_progress_row_factory(subject="english", level=1, status_category="percentage")
-        bud_fs_progress_row_factory(
-            bud_learning_plan_id=row["budLearningPlanId"], functional_skill="English - Level 2",
-            subject="english", level=2, status_category="exempt",
+        row = bud_fs_progress_row_factory(
+            learner_reference=learner["learner_ref"], subject="english", level=1, status_category="percentage",
         )
-        db.execute(
-            "INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)",
-            (learner["id"], row["budLearningPlanId"]),
+        bud_fs_progress_row_factory(
+            learner_reference=row["learnerReference"], functional_skill="English - Level 2",
+            subject="english", level=2, status_category="exempt",
         )
 
         job = run_preview(db, request_factory(admin_user), admin_user)
@@ -311,7 +295,7 @@ class TestCommit:
     ):
         row = bud_fs_progress_row_factory(subject="english", level=1, status_category="percentage")
         bud_fs_progress_row_factory(
-            bud_learning_plan_id=row["budLearningPlanId"], functional_skill="English - Level 2",
+            learner_reference=row["learnerReference"], functional_skill="English - Level 2",
             subject="english", level=2, status_category="exempt",
         )
 
@@ -329,18 +313,16 @@ class TestJobSummary:
         self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
     ):
         learner = learner_factory()
-        row = bud_fs_progress_row_factory(subject="english", level=1, status_category="percentage")
-        bud_fs_progress_row_factory(
-            bud_learning_plan_id=row["budLearningPlanId"], functional_skill="English - Level 2",
-            subject="english", level=2, status_category="exempt",
+        row = bud_fs_progress_row_factory(
+            learner_reference=learner["learner_ref"], subject="english", level=1, status_category="percentage",
         )
-        db.execute(
-            "INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)",
-            (learner["id"], row["budLearningPlanId"]),
+        bud_fs_progress_row_factory(
+            learner_reference=row["learnerReference"], functional_skill="English - Level 2",
+            subject="english", level=2, status_category="exempt",
         )
         unmatched_row = bud_fs_progress_row_factory(functional_skill="Maths - Level 1", subject="math", level=1, status_category="percentage")
         bud_fs_progress_row_factory(
-            bud_learning_plan_id=unmatched_row["budLearningPlanId"], functional_skill="Maths - Level 2",
+            learner_reference=unmatched_row["learnerReference"], functional_skill="Maths - Level 2",
             subject="math", level=2, status_category="exempt",
         )
 
@@ -358,10 +340,8 @@ class TestSourceStatus:
         self, db, learner_factory, bud_fs_progress_row_factory,
     ):
         learner = learner_factory()
-        row = bud_fs_progress_row_factory(subject="english", level=1, status_category="percentage")
-        db.execute(
-            "INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id) VALUES (%s, %s)",
-            (learner["id"], row["budLearningPlanId"]),
+        bud_fs_progress_row_factory(
+            learner_reference=learner["learner_ref"], subject="english", level=1, status_category="percentage",
         )
         bud_fs_progress_row_factory(functional_skill="Maths - Level 1", subject="math", level=1, status_category="exempt")
 
@@ -369,3 +349,4 @@ class TestSourceStatus:
         assert status["sourcePlanCount"] >= 2
         assert status["matchedPlanCount"] >= 1
         assert status["unmatchedPlanCount"] >= 1
+

@@ -6328,7 +6328,7 @@ export const ListFsBudSyncJobItemsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.number(),
   "syncJobId": zod.number(),
-  "budLearningPlanId": zod.string(),
+  "learnerReference": zod.string(),
   "internalLearnerId": zod.number().nullable(),
   "matchStatus": zod.enum(['new', 'changed', 'unchanged', 'unmatched', 'blocked_by_clear']),
   "proposedMaths": zod.boolean().nullable(),
@@ -6371,7 +6371,7 @@ export const UpdateFsBudSyncJobItemBody = zod.object({
 export const UpdateFsBudSyncJobItemResponse = zod.object({
   "id": zod.number(),
   "syncJobId": zod.number(),
-  "budLearningPlanId": zod.string(),
+  "learnerReference": zod.string(),
   "internalLearnerId": zod.number().nullable(),
   "matchStatus": zod.enum(['new', 'changed', 'unchanged', 'unmatched', 'blocked_by_clear']),
   "proposedMaths": zod.boolean().nullable(),

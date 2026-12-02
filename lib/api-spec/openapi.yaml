@@ -8852,7 +8852,7 @@ components:
         [
           id,
           syncJobId,
-          budLearningPlanId,
+          learnerReference,
           internalLearnerId,
           matchStatus,
           proposedMaths,
@@ -8875,7 +8875,7 @@ components:
       properties:
         id: { type: integer }
         syncJobId: { type: integer }
-        budLearningPlanId: { type: string }
+        learnerReference: { type: string }
         internalLearnerId: { type: ["integer", "null"] }
         matchStatus: { $ref: "#/components/schemas/FsBudSyncMatchStatus" }
         proposedMaths: { type: ["boolean", "null"] }

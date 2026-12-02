@@ -1,0 +1,8 @@
+# Functional Skills Fabric->Postgres sync (scripts/sync_fs_requirement_from_fabric.py).
+# A manual, admin/developer-run script (az login locally), never inside the
+# production Container App image -- kept separate from
+# requirements-fabric-reader.txt, which pins mssql-python for that still-
+# blocked production-container path. Don't conflate the two.
+azure-identity>=1.19.0
+pyodbc>=5.1.0
+psycopg[binary]>=3.3.4

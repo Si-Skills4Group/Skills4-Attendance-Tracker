@@ -83,7 +83,7 @@ function requirementBadge(existing: boolean | null, proposed: boolean | null, la
 }
 
 function learnerDisplayName(item: FsBudSyncItem): string {
-  return item.learnerName ?? item.learnerRef ?? item.budLearningPlanId;
+  return item.learnerName ?? item.learnerRef ?? item.learnerReference;
 }
 
 export default function FsBudSyncTrialPage() {
@@ -252,8 +252,7 @@ export default function FsBudSyncTrialPage() {
             This proposes Maths/English requirement changes sourced from Bud's own Functional Skills aim data, as a
             second source alongside the manual CSV upload. A learner whose requirement was explicitly cleared by an
             admin is always listed under "Blocked by Clear" and never overwritten automatically -- only a manual
-            re-record can supersede that. The Fabric source data itself is refreshed by a developer running the
-            staging script, not from this page.
+            re-record can supersede that.
           </p>
         </CardContent>
       </Card>
@@ -265,19 +264,23 @@ export default function FsBudSyncTrialPage() {
             {statusLoading ? "Loading…" : status?.sourceMaxSyncedAt ? `Last Fabric snapshot ${format(parseISO(status.sourceMaxSyncedAt), "MMM d, yyyy HH:mm")}` : "No Bud Functional Skills data staged yet"}
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex items-center justify-between gap-4">
-          <div className="text-sm text-muted-foreground space-x-4">
-            <span>{status?.sourcePlanCount ?? "—"} plan(s) in the mirror table</span>
-            <span>{status?.matchedPlanCount ?? "—"} matched</span>
-            <span>{status?.unmatchedPlanCount ?? "—"} unmatched</span>
-            {status?.lastSuccessfulSyncAt && (
-              <span>Last commit {format(parseISO(status.lastSuccessfulSyncAt), "MMM d, yyyy")}</span>
-            )}
+        <CardContent>
+          <div className="flex items-center justify-between gap-4">
+            <div className="text-sm text-muted-foreground space-x-4">
+              <span>{status?.sourcePlanCount ?? "—"} plan(s) in the mirror table</span>
+              <span>{status?.matchedPlanCount ?? "—"} matched</span>
+              <span>{status?.unmatchedPlanCount ?? "—"} unmatched</span>
+              {status?.lastSuccessfulSyncAt && (
+                <span>Last commit {format(parseISO(status.lastSuccessfulSyncAt), "MMM d, yyyy")}</span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button onClick={handlePreview} disabled={previewMutation.isPending} className="hover-elevate shadow-sm">
+                {previewMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Generate Preview
+              </Button>
+            </div>
           </div>
-          <Button onClick={handlePreview} disabled={previewMutation.isPending} className="hover-elevate shadow-sm">
-            {previewMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            Generate Preview
-          </Button>
         </CardContent>
       </Card>
 
@@ -358,7 +361,7 @@ export default function FsBudSyncTrialPage() {
                                 </TableHead>
                               )}
                               <TableHead>Learner</TableHead>
-                              <TableHead>Bud Plan ID</TableHead>
+                              <TableHead>BUD Reference</TableHead>
                               <TableHead>Source subjects</TableHead>
                               <TableHead>Requirement</TableHead>
                               <TableHead>Warnings</TableHead>
@@ -390,7 +393,7 @@ export default function FsBudSyncTrialPage() {
                                       <div className="font-medium">{learnerDisplayName(item)}</div>
                                       {item.learnerRef && <div className="text-xs text-muted-foreground font-mono">{item.learnerRef}</div>}
                                     </TableCell>
-                                    <TableCell className="font-mono text-xs">{item.budLearningPlanId}</TableCell>
+                                    <TableCell className="font-mono text-xs">{item.learnerReference}</TableCell>
                                     <TableCell className="text-sm">
                                       {subjectBreakdown(item)}
                                       {unknown && (

@@ -3114,7 +3114,7 @@ export interface FsBudSyncSubjectRow {
 export interface FsBudSyncItem {
   id: number;
   syncJobId: number;
-  budLearningPlanId: string;
+  learnerReference: string;
   /** @nullable */
   internalLearnerId: number | null;
   matchStatus: FsBudSyncMatchStatus;

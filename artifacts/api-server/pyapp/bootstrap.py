@@ -1151,13 +1151,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_aptem_learner_link_user_id ON aptem_learne
 -- Bud Functional Skills requirement sync: a second, real-data-driven source
 -- for learner_fs_requirements (alongside the existing manual CSV upload),
 -- sourced from the Fabric s4g_silver.learning_functional_skill table (Bud
--- DWH), fed by a standalone developer-run staging script -- this app's own
--- code never writes to it. Keyed by bud_learning_plan_id + functional_skill;
--- absence of a plan from this table means "not tracked", never "confirmed
--- no requirement" -- see fs_bud_sync_lib.py's module docstring.
+-- DWH) -- this app's own code never writes to it. Keyed by
+-- learner_reference (the BUD learner reference number, e.g. "BUD000470049")
+-- + functional_skill, NOT by a plan id -- confirmed via direct Fabric query
+-- that this feed's source tables use a plan-id space unrelated to
+-- bud_learner_link.bud_learning_plan_id; see fs_bud_sync_lib.py's module
+-- docstring. Absence of a plan from this table means "not tracked", never
+-- "confirmed no requirement".
 CREATE TABLE IF NOT EXISTS bud_functional_skill_progress (
   id serial PRIMARY KEY,
-  bud_learning_plan_id text NOT NULL,
+  learner_reference text NOT NULL,
   functional_skill text NOT NULL,
   subject text NOT NULL,
   level smallint NOT NULL,
@@ -1167,9 +1170,23 @@ CREATE TABLE IF NOT EXISTS bud_functional_skill_progress (
   synced_at timestamptz NOT NULL
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_bud_fs_progress_plan_skill
-  ON bud_functional_skill_progress (bud_learning_plan_id, functional_skill);
-CREATE INDEX IF NOT EXISTS idx_bud_fs_progress_plan_id ON bud_functional_skill_progress (bud_learning_plan_id);
+-- Renames carried over from the table's first (incorrect) design, where the
+-- key column was assumed to be bud_learning_plan_id.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'bud_functional_skill_progress' AND column_name = 'bud_learning_plan_id'
+  ) THEN
+    ALTER TABLE bud_functional_skill_progress RENAME COLUMN bud_learning_plan_id TO learner_reference;
+  END IF;
+END $$;
+
+DROP INDEX IF EXISTS idx_bud_fs_progress_plan_skill;
+DROP INDEX IF EXISTS idx_bud_fs_progress_plan_id;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_bud_fs_progress_ref_skill
+  ON bud_functional_skill_progress (learner_reference, functional_skill);
+CREATE INDEX IF NOT EXISTS idx_bud_fs_progress_ref ON bud_functional_skill_progress (learner_reference);
 
 ALTER TABLE bud_functional_skill_progress DROP CONSTRAINT IF EXISTS bud_functional_skill_progress_subject_check;
 ALTER TABLE bud_functional_skill_progress ADD CONSTRAINT bud_functional_skill_progress_subject_check
@@ -1212,7 +1229,7 @@ ALTER TABLE fs_bud_sync_job ADD CONSTRAINT fs_bud_sync_job_status_check
 CREATE TABLE IF NOT EXISTS fs_bud_sync_item (
   id serial PRIMARY KEY,
   sync_job_id integer NOT NULL,
-  bud_learning_plan_id text NOT NULL,
+  learner_reference text NOT NULL,
   internal_learner_id integer,
   match_status text NOT NULL,
   proposed_maths boolean,
@@ -1230,7 +1247,18 @@ CREATE TABLE IF NOT EXISTS fs_bud_sync_item (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_fs_bud_sync_item_job_plan ON fs_bud_sync_item (sync_job_id, bud_learning_plan_id);
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'fs_bud_sync_item' AND column_name = 'bud_learning_plan_id'
+  ) THEN
+    ALTER TABLE fs_bud_sync_item RENAME COLUMN bud_learning_plan_id TO learner_reference;
+  END IF;
+END $$;
+
+DROP INDEX IF EXISTS idx_fs_bud_sync_item_job_plan;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_fs_bud_sync_item_job_ref ON fs_bud_sync_item (sync_job_id, learner_reference);
 CREATE INDEX IF NOT EXISTS idx_fs_bud_sync_item_match_status ON fs_bud_sync_item (sync_job_id, match_status);
 
 ALTER TABLE fs_bud_sync_item DROP CONSTRAINT IF EXISTS fs_bud_sync_item_match_status_check;

@@ -507,19 +507,21 @@ def aptem_baseline_factory(db, admin_user):
 def bud_fs_progress_row_factory(db):
     """Seeds one row into bud_functional_skill_progress (a real,
     bootstrap.py-defined table -- the Fabric mirror this app's own code
-    never writes to except the standalone staging script). One call = one
-    (bud_learning_plan_id, functional_skill) row; a test builds up a plan's
+    never writes to except the standalone sync script). One call = one
+    (learner_reference, functional_skill) row; a test builds up a learner's
     full row set (normally 2 or 4 rows -- see fs_bud_sync_lib.py's module
     docstring) by calling this multiple times with the same
-    bud_learning_plan_id. Returns the row re-read in the same camelCase
-    shape fs_bud_sync_lib.py actually consumes, mirroring aptem_row_
-    factory's own convention."""
+    learner_reference -- pass the matching learner's learner_ref to link it
+    to a real learner (see classify_plan: matching is a direct
+    learners.learner_ref lookup, never a bud_learner_link join). Returns the
+    row re-read in the same camelCase shape fs_bud_sync_lib.py actually
+    consumes, mirroring aptem_row_factory's own convention."""
     created_keys = []
 
     def make(**overrides) -> dict:
         suffix = os.urandom(4).hex()
         defaults = dict(
-            bud_learning_plan_id=f"TEST-PLAN-{suffix}",
+            learner_reference=f"TEST-BUD{suffix}",
             functional_skill="English - Level 1",
             subject="english",
             level=1,
@@ -535,24 +537,24 @@ def bud_fs_progress_row_factory(db):
             f"INSERT INTO bud_functional_skill_progress ({columns}) VALUES ({placeholders})",
             defaults,
         )
-        created_keys.append((defaults["bud_learning_plan_id"], defaults["functional_skill"]))
+        created_keys.append((defaults["learner_reference"], defaults["functional_skill"]))
         db.execute(
             """
-            SELECT bud_learning_plan_id AS "budLearningPlanId", functional_skill AS "functionalSkill",
+            SELECT learner_reference AS "learnerReference", functional_skill AS "functionalSkill",
                    subject, level, functional_skill_status AS "functionalSkillStatus",
                    status_category AS "statusCategory", progress_ratio AS "progressRatio", synced_at AS "syncedAt"
-            FROM bud_functional_skill_progress WHERE bud_learning_plan_id = %s AND functional_skill = %s
+            FROM bud_functional_skill_progress WHERE learner_reference = %s AND functional_skill = %s
             """,
-            (defaults["bud_learning_plan_id"], defaults["functional_skill"]),
+            (defaults["learner_reference"], defaults["functional_skill"]),
         )
         return db.fetchone()
 
     yield make
 
-    for plan_id, functional_skill in created_keys:
+    for learner_reference, functional_skill in created_keys:
         db.execute(
-            "DELETE FROM bud_functional_skill_progress WHERE bud_learning_plan_id = %s AND functional_skill = %s",
-            (plan_id, functional_skill),
+            "DELETE FROM bud_functional_skill_progress WHERE learner_reference = %s AND functional_skill = %s",
+            (learner_reference, functional_skill),
         )
 
 
