@@ -17,7 +17,7 @@ const defaultSummary = { newCount: 1, changedCount: 1, unmatchedCount: 1, blocke
 
 function makeItem(overrides: Partial<Record<string, unknown>>) {
   return {
-    id: 1, syncJobId: 9, budLearningPlanId: 'plan-1', internalLearnerId: 42, matchStatus: 'new',
+    id: 1, syncJobId: 9, learnerReference: 'plan-1', internalLearnerId: 42, matchStatus: 'new',
     proposedMaths: true, proposedEnglish: false, existingMaths: null, existingEnglish: null,
     existingStatus: null, existingSource: null,
     sourceSubjectRows: [
@@ -30,19 +30,19 @@ function makeItem(overrides: Partial<Record<string, unknown>>) {
   };
 }
 
-const newItem = makeItem({ id: 2, budLearningPlanId: 'plan-2', matchStatus: 'new', learnerName: 'Grace Hopper' });
+const newItem = makeItem({ id: 2, learnerReference: 'plan-2', matchStatus: 'new', learnerName: 'Grace Hopper' });
 const changedItem = makeItem({
-  id: 3, budLearningPlanId: 'plan-3', matchStatus: 'changed', learnerName: 'Ada Lovelace',
+  id: 3, learnerReference: 'plan-3', matchStatus: 'changed', learnerName: 'Ada Lovelace',
   existingMaths: false, existingEnglish: false, existingSource: 'manual_upload',
   warnings: ['This will overwrite an existing manually-uploaded requirement for this learner.'],
 });
 const blockedItem = makeItem({
-  id: 4, budLearningPlanId: 'plan-4', matchStatus: 'blocked_by_clear', learnerName: 'Rosa Parks', existingStatus: 'cleared',
+  id: 4, learnerReference: 'plan-4', matchStatus: 'blocked_by_clear', learnerName: 'Rosa Parks', existingStatus: 'cleared',
 });
-const unmatchedItem = makeItem({ id: 5, budLearningPlanId: 'plan-5', matchStatus: 'unmatched', internalLearnerId: null, learnerName: null, learnerRef: null });
-const unchangedItem = makeItem({ id: 6, budLearningPlanId: 'plan-6', matchStatus: 'unchanged', learnerName: 'Unchanged Learner' });
+const unmatchedItem = makeItem({ id: 5, learnerReference: 'plan-5', matchStatus: 'unmatched', internalLearnerId: null, learnerName: null, learnerRef: null });
+const unchangedItem = makeItem({ id: 6, learnerReference: 'plan-6', matchStatus: 'unchanged', learnerName: 'Unchanged Learner' });
 const unknownStatusItem = makeItem({
-  id: 7, budLearningPlanId: 'plan-7', matchStatus: 'new', learnerName: 'Unclear Case',
+  id: 7, learnerReference: 'plan-7', matchStatus: 'new', learnerName: 'Unclear Case',
   sourceSubjectRows: [
     { subject: 'english', level: 1, status: null, statusCategory: 'unknown' },
     { subject: 'english', level: 2, status: null, statusCategory: 'unknown' },
