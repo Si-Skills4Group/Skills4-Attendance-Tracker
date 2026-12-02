@@ -13,13 +13,16 @@ is a plain SELECT, and this module must never write to it.
 
 Source shape, confirmed via direct Fabric query: one row per
 (learner_reference, functional_skill), only 4 distinct functional_skill
-values exist ("English - Level 1/2", "Maths - Level 1/2"), and every plan
-present has either exactly 2 rows (one subject's L1+L2 pair) or exactly 4
-(both subjects) -- never an odd count. ABSENCE of a plan from this table
-means "not tracked", NEVER "confirmed no requirement" -- run_preview only
-ever iterates plans actually present in the mirror table, and must never be
-changed to synthesise an absence-based proposal (e.g. auto-clearing a
-learner whose plan simply isn't in this feed).
+values exist ("English - Level 1/2", "Maths - Level 1/2"). A subject most
+often has both its Level 1 + Level 2 rows, but roughly half the time (per
+production data, 2026-12) it has only its Level 2 row -- Bud simply never
+emits a Level 1 row for a learner tracked only at Level 2. That single-row
+shape is NORMAL, not a data error -- see derive_subject_requirement. ABSENCE
+of a plan from this table means "not tracked", NEVER "confirmed no
+requirement" -- run_preview only ever iterates plans actually present in
+the mirror table, and must never be changed to synthesise an absence-based
+proposal (e.g. auto-clearing a learner whose plan simply isn't in this
+feed).
 
 learner_reference is the BUD learner reference number (e.g. "BUD000470049"),
 NOT a bud_learner_link.bud_learning_plan_id -- confirmed via direct Fabric
@@ -30,9 +33,16 @@ learners.learner_ref (see classify_plan), the same hard rule
 fs_requirement_lib.py's manual-upload path already uses.
 
 Required-flag derivation: a subject is still-required only if at least one
-of its rows has a status that is NOT 'complete' and NOT 'exempt' -- see
-derive_subject_requirement. This matches what the allocation view actually
-alerts on (missing live cohort coverage), not literal presence of an aim.
+of its rows has a status that is NOT 'complete', NOT 'exempt', and NOT a
+'percentage' row that has actually reached 100% -- see
+derive_subject_requirement. Bud's own _status_category only ever labels a
+row 'complete' when it carries a separate completion/certification marker;
+a learner who has progressed to 100% through the course content but hasn't
+yet had that marker set is still reported as 'percentage' at
+progress_ratio 1.0, and from this tool's perspective that already means no
+further live cohort coverage is needed. This matches what the allocation
+view actually alerts on (missing live cohort coverage), not literal
+presence of an aim.
 
 Cleared is sticky: if an admin explicitly cleared a learner's requirement
 (learner_fs_requirements.status = 'cleared'), this sync NEVER proposes
@@ -52,7 +62,16 @@ from .correlation import get_correlation_id
 
 # Statuses that mean "no longer needs active tuition" -- anything else
 # (in-progress percentage, 0%, or unknown/null) counts as still-required.
+# A 'percentage' row that has actually reached 100% counts as inactive too
+# -- see _row_is_inactive and the module docstring's "Required-flag
+# derivation" note for why.
 _INACTIVE_STATUS_CATEGORIES = {"complete", "exempt"}
+
+
+def _row_is_inactive(row: dict) -> bool:
+    if row["statusCategory"] in _INACTIVE_STATUS_CATEGORIES:
+        return True
+    return row["statusCategory"] == "percentage" and (row.get("progressRatio") or 0) >= 1.0
 
 _JOB_SELECT = """
     SELECT id, status, started_at AS "startedAt", completed_at AS "completedAt", started_by AS "startedBy",
@@ -142,20 +161,32 @@ def _fetch_progress_rows(cur) -> list[dict]:
 
 
 def derive_subject_requirement(rows_for_subject: list[dict]) -> tuple[bool, list[str]]:
-    """Given the rows for one subject (normally exactly 2: Level 1 + Level
-    2), returns (still_required, warnings). A subject counts as
-    still-required if ANY of its rows has a status category other than
-    'complete'/'exempt' -- in-progress percentage, 0%, or unknown/null all
-    count. Defensive: today every subject present always has exactly 2
-    rows -- never assume that holds forever."""
+    """Given the rows for one subject, returns (still_required, warnings).
+    A subject counts as still-required if ANY of its rows is not inactive
+    (see _row_is_inactive) -- in-progress percentage below 100%, 0%, or
+    unknown/null all count.
+
+    A single row is the normal shape for a learner tracked only at Level 2
+    (Bud never emits a Level 1 row for them -- confirmed empirically, not
+    assumed) and is not warned on. Any other count (a lone Level 1 row with
+    no Level 2, or 3+ rows) is genuinely unexpected and warns -- but the
+    still-required flag itself is always derived purely from the statuses
+    actually present, never forced pessimistic just because the count is
+    off."""
     warnings: list[str] = []
     if not rows_for_subject:
         return False, warnings
 
-    if len(rows_for_subject) != 2:
+    if len(rows_for_subject) == 1:
+        if rows_for_subject[0].get("level") != 2:
+            warnings.append(
+                "Unexpected: 1 row(s) reported for this subject, and it isn't the usual lone-Level-2 shape -- "
+                "treating the status present at face value, but this is worth a second look."
+            )
+    elif len(rows_for_subject) != 2:
         warnings.append(
-            f"Unexpected: {len(rows_for_subject)} row(s) reported for this subject (expected exactly 2, one per "
-            "level) -- using the most pessimistic (still-required) interpretation."
+            f"Unexpected: {len(rows_for_subject)} row(s) reported for this subject (expected 1 or 2) -- "
+            "treating the statuses present at face value, but this is worth a second look."
         )
 
     if any(r["statusCategory"] == "unknown" for r in rows_for_subject):
@@ -164,7 +195,7 @@ def derive_subject_requirement(rows_for_subject: list[dict]) -> tuple[bool, list
             "still-required pending clarification."
         )
 
-    still_required = any(r["statusCategory"] not in _INACTIVE_STATUS_CATEGORIES for r in rows_for_subject)
+    still_required = any(not _row_is_inactive(r) for r in rows_for_subject)
     return still_required, warnings
 
 

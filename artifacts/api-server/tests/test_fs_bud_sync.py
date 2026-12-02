@@ -41,20 +41,53 @@ class TestSubjectDerivation:
         required, _ = derive_subject_requirement(rows)
         assert required is True
 
+    def test_a_percentage_row_that_has_reached_100_percent_is_not_required(self):
+        # Bud reports 100% progress under statusCategory 'percentage', not
+        # 'complete' -- 'complete' only appears once a separate
+        # certification marker is set. This tool treats 100% as already
+        # done regardless of that marker.
+        rows = [
+            {"statusCategory": "percentage", "progressRatio": 1.0},
+            {"statusCategory": "exempt", "progressRatio": None},
+        ]
+        required, warnings = derive_subject_requirement(rows)
+        assert required is False
+        assert warnings == []
+
+    def test_a_single_level_2_row_at_100_percent_is_not_required(self):
+        # The normal shape for a learner tracked only at Level 2.
+        rows = [{"statusCategory": "percentage", "progressRatio": 1.0, "level": 2}]
+        required, warnings = derive_subject_requirement(rows)
+        assert required is False
+        assert warnings == []
+
+    def test_a_percentage_row_below_100_percent_is_still_required(self):
+        rows = [
+            {"statusCategory": "percentage", "progressRatio": 0.97},
+            {"statusCategory": "exempt", "progressRatio": None},
+        ]
+        required, warnings = derive_subject_requirement(rows)
+        assert required is True
+        assert warnings == []
+
     def test_unknown_status_is_still_required_and_warns(self):
         rows = [{"statusCategory": "unknown"}, {"statusCategory": "exempt"}]
         required, warnings = derive_subject_requirement(rows)
         assert required is True
         assert any("unrecognised" in w for w in warnings)
 
-    def test_unexpected_row_count_always_warns_regardless_of_the_resulting_flag(self):
-        # An odd count always warns (today it's always exactly 2) -- but the
-        # still-required flag itself is unaffected, still derived purely
-        # from the statuses actually present.
-        required, warnings = derive_subject_requirement([{"statusCategory": "complete"}])
+    def test_a_lone_level_2_row_is_the_normal_shape_and_does_not_warn(self):
+        rows = [{"statusCategory": "complete", "level": 2}]
+        required, warnings = derive_subject_requirement(rows)
+        assert required is False
+        assert warnings == []
+
+    def test_a_lone_level_1_row_with_no_level_2_is_unexpected_and_warns(self):
+        required, warnings = derive_subject_requirement([{"statusCategory": "complete", "level": 1}])
         assert required is False
         assert any("Unexpected" in w for w in warnings)
 
+    def test_three_or_more_rows_is_unexpected_and_warns_regardless_of_the_resulting_flag(self):
         required, warnings = derive_subject_requirement(
             [{"statusCategory": "complete"}, {"statusCategory": "exempt"}, {"statusCategory": "percentage"}],
         )
