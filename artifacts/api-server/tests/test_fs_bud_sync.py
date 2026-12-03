@@ -4,17 +4,18 @@ unknown-status warnings), matching via learners.learner_ref directly
 (unmatched, soft-deleted learner -- never a bud_learner_link join, see
 classify_plan's own docstring for why), classification (new/changed/
 unchanged/blocked_by_clear, including against an existing manual_upload row
-and an existing bud_fs_sync row), preview job/item creation, bulk-approve
-partial success, commit staleness rejection (both the mirror-table-changed
-and the learner_fs_requirements-changed cases), a successful commit writing
-source='bud_fs_sync', idempotent replay of a completed job, and job summary
-counts."""
+and an existing bud_fs_sync row), auto-approval of no-requirement items
+(and the manual-upload-overwrite exception to it), preview job/item
+creation, bulk-approve partial success, commit staleness rejection (both
+the mirror-table-changed and the learner_fs_requirements-changed cases), a
+successful commit writing source='bud_fs_sync', idempotent replay of a
+completed job, and job summary counts."""
 import pytest
 from fastapi import HTTPException
 
 from pyapp.fs_bud_sync_lib import (
     bulk_approve_items, classify_plan, derive_subject_requirement, get_job_summary,
-    get_source_status, list_items, run_commit, run_preview, update_item,
+    get_source_status, is_auto_approvable, list_items, run_commit, run_preview, update_item,
 )
 from pyapp.fs_requirement_lib import REQUIREMENT_SELECT, _upsert_requirement
 
@@ -167,6 +168,32 @@ class TestClassification:
         assert item["match_status"] == "unchanged"
 
 
+class TestAutoApproval:
+    def _item(self, match_status="new", proposed_maths=False, proposed_english=False, existing_source=None):
+        return {
+            "match_status": match_status, "proposed_maths": proposed_maths,
+            "proposed_english": proposed_english, "existing_source": existing_source,
+        }
+
+    def test_a_no_requirement_new_item_is_auto_approvable(self):
+        assert is_auto_approvable(self._item()) is True
+
+    def test_a_no_requirement_changed_item_is_auto_approvable(self):
+        assert is_auto_approvable(self._item(match_status="changed", existing_source="bud_fs_sync")) is True
+
+    def test_an_item_proposing_an_actual_requirement_is_not_auto_approvable(self):
+        assert is_auto_approvable(self._item(proposed_english=True)) is False
+        assert is_auto_approvable(self._item(proposed_maths=True)) is False
+
+    def test_overwriting_a_manual_upload_is_never_auto_approvable_even_with_no_requirement(self):
+        assert is_auto_approvable(self._item(match_status="changed", existing_source="manual_upload")) is False
+
+    def test_unchanged_unmatched_and_blocked_items_are_not_auto_approvable(self):
+        assert is_auto_approvable(self._item(match_status="unchanged")) is False
+        assert is_auto_approvable(self._item(match_status="unmatched")) is False
+        assert is_auto_approvable(self._item(match_status="blocked_by_clear")) is False
+
+
 class TestPreview:
     def test_preview_classifies_every_distinct_plan_and_updates_counts(
         self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
@@ -190,6 +217,47 @@ class TestPreview:
         assert items["total"] == 1
         assert items["items"][0]["matchStatus"] == "new"
         assert items["items"][0]["proposedEnglish"] is True
+
+    def test_a_no_requirement_item_is_auto_approved_without_a_manual_approve_step(
+        self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
+    ):
+        learner = learner_factory()
+        row = bud_fs_progress_row_factory(
+            learner_reference=learner["learner_ref"], subject="english", level=2, status_category="exempt",
+        )
+        bud_fs_progress_row_factory(
+            learner_reference=row["learnerReference"], functional_skill="Maths - Level 2",
+            subject="math", level=2, status_category="exempt",
+        )
+
+        job = run_preview(db, request_factory(admin_user), admin_user)
+        item = list_items(db, job["id"], None, 1, 25)["items"][0]
+        assert item["matchStatus"] == "new"
+        assert item["approved"] is True
+        assert item["applied"] is False
+
+        # No update_item() call here -- commit succeeds straight away.
+        result = run_commit(db, job["id"], [item["id"]], "auto-approved batch", request_factory(admin_user), admin_user)
+        assert result["appliedCount"] == 1
+
+    def test_overwriting_a_manual_upload_with_no_requirement_still_needs_manual_approval(
+        self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
+    ):
+        learner = learner_factory()
+        _upsert_requirement(db, learner["id"], True, True, "recorded", None, admin_user["userId"], source="manual_upload")
+        row = bud_fs_progress_row_factory(
+            learner_reference=learner["learner_ref"], subject="english", level=2, status_category="exempt",
+        )
+        bud_fs_progress_row_factory(
+            learner_reference=row["learnerReference"], functional_skill="Maths - Level 2",
+            subject="math", level=2, status_category="exempt",
+        )
+
+        job = run_preview(db, request_factory(admin_user), admin_user)
+        item = list_items(db, job["id"], None, 1, 25)["items"][0]
+        assert item["matchStatus"] == "changed"
+        assert item["approved"] is False
+        assert any("overwrite" in w for w in item["warnings"])
 
 
 class TestBulkApprove:

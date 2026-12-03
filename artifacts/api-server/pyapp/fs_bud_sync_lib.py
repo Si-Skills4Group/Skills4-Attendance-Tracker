@@ -49,6 +49,16 @@ Cleared is sticky: if an admin explicitly cleared a learner's requirement
 reinstating it -- that plan classifies as 'blocked_by_clear', a distinct,
 visible outcome, not silently merged into 'unchanged'. Only a manual
 admin re-record can supersede an explicit clear.
+
+Auto-approval: an admin only needs to actively confirm items that
+propose an actual requirement (maths and/or english = true) -- those
+represent real cohort-allocation decisions. An item proposing NO
+requirement at all is auto-approved at preview time (see
+is_auto_approvable) so it's included in the Commit button without a
+manual tick, same single Commit-click safety gate as everything else.
+The one exception is overwriting an existing manually-uploaded
+requirement, which always needs a human to look at it first regardless
+of what the sync proposes.
 """
 from __future__ import annotations
 
@@ -72,6 +82,22 @@ def _row_is_inactive(row: dict) -> bool:
     if row["statusCategory"] in _INACTIVE_STATUS_CATEGORIES:
         return True
     return row["statusCategory"] == "percentage" and (row.get("progressRatio") or 0) >= 1.0
+
+
+def is_auto_approvable(item: dict) -> bool:
+    """A 'new'/'changed' item proposing NO requirement (both subjects
+    false) needs no manual confirmation -- there's nothing contentious to
+    review, just a flag switching off. The one exception: overwriting an
+    existing manually-uploaded requirement always needs a human to look at
+    it first, even when the sync's own answer is 'none needed' -- same
+    'overwrite' warning classify_plan raises for that case. Auto-approved
+    items still go through the normal single Commit click; this only
+    skips the per-item checkbox-and-approve step."""
+    if item["match_status"] not in ("new", "changed"):
+        return False
+    if item["proposed_maths"] or item["proposed_english"]:
+        return False
+    return item["existing_source"] != "manual_upload"
 
 _JOB_SELECT = """
     SELECT id, status, started_at AS "startedAt", completed_at AS "completedAt", started_by AS "startedBy",
@@ -284,7 +310,7 @@ _ITEM_INSERT_SQL = """
         (sync_job_id, learner_reference, internal_learner_id, match_status,
          proposed_maths, proposed_english, existing_maths, existing_english,
          existing_status, existing_source, source_subject_rows, warnings, approved)
-    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, false)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 
 
@@ -312,11 +338,15 @@ def run_preview(cur, request: Request, session: dict) -> dict:
             by_plan.setdefault(row["learnerReference"], []).append(row)
 
         counts = {"new": 0, "changed": 0, "unchanged": 0, "unmatched": 0, "blocked_by_clear": 0}
+        auto_approved_count = 0
 
         with cur.connection.transaction():
             for learner_reference, plan_rows in by_plan.items():
                 item = classify_plan(cur, learner_reference, plan_rows)
                 counts[item["match_status"]] += 1
+                auto_approved = is_auto_approvable(item)
+                if auto_approved:
+                    auto_approved_count += 1
                 cur.execute(
                     _ITEM_INSERT_SQL,
                     (
@@ -325,6 +355,7 @@ def run_preview(cur, request: Request, session: dict) -> dict:
                         item["existing_maths"], item["existing_english"],
                         item["existing_status"], item["existing_source"],
                         json.dumps(item["source_subject_rows"], default=str), json.dumps(item["warnings"]),
+                        auto_approved,
                     ),
                 )
 
@@ -354,7 +385,7 @@ def run_preview(cur, request: Request, session: dict) -> dict:
 
     write_audit_log(
         request, action="fs_bud_sync_preview_created", entity_type="fs_bud_sync_job", entity_id=job_id,
-        new_value={"counts": counts}, cur=cur,
+        new_value={"counts": counts, "autoApprovedCount": auto_approved_count}, cur=cur,
     )
     return get_job(cur, job_id)
 
