@@ -51,6 +51,7 @@ def _user_public(user: dict[str, Any]) -> dict[str, Any]:
         "lastLoginAt": user.get("lastLoginAt"),
         "createdAt": user.get("createdAt"),
         "updatedAt": user.get("updatedAt"),
+        "canViewInclusionData": user.get("canViewInclusionData", False),
     }
 
 
@@ -58,7 +59,8 @@ USER_SELECT = (
     'SELECT id, first_name AS "firstName", last_name AS "lastName", display_name AS "displayName", '
     'email, password_hash AS "passwordHash", role, active, tutor_id AS "tutorId", '
     'entra_object_id AS "entraObjectId", entra_tenant_id AS "entraTenantId", '
-    'last_login_at AS "lastLoginAt", created_at AS "createdAt", updated_at AS "updatedAt" FROM users'
+    'last_login_at AS "lastLoginAt", created_at AS "createdAt", updated_at AS "updatedAt", '
+    'can_view_inclusion_data AS "canViewInclusionData" FROM users'
 )
 
 
@@ -262,6 +264,26 @@ def require_admin(request: Request) -> dict[str, Any]:
 
 def require_tutor(request: Request) -> dict[str, Any]:
     return require_role("tutor")(request)
+
+
+def require_inclusion_access(request: Request) -> dict[str, Any]:
+    """Gates the Inclusion data endpoints (wellbeing/safeguarding concerns,
+    their actions, and application barriers) on a per-user grant, not role
+    -- an admin does not automatically see this data; see
+    users.can_view_inclusion_data and bootstrap.py's DDL comment for why."""
+    session = require_auth(request)
+    with get_cursor() as cur:
+        cur.execute(f"{USER_SELECT} WHERE id = %s", (session.get("userId"),))
+        row = cur.fetchone()
+    if not row or not row["active"] or not row["canViewInclusionData"]:
+        write_audit_log(
+            request,
+            action="authorization_denied",
+            entity_type="security",
+            new_value={"requiredGrant": "canViewInclusionData", "actualGrant": bool(row and row["canViewInclusionData"])},
+        )
+        raise HTTPException(status_code=403, detail="Access denied")
+    return session
 
 
 def deny_object_access(entity_type: str, entity_id: int, message: str) -> None:

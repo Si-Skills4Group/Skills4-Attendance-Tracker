@@ -28,4 +28,5 @@ export interface AuthUser {
   createdAt?: Date | null;
   /** @nullable */
   updatedAt?: Date | null;
+  canViewInclusionData?: boolean;
 }

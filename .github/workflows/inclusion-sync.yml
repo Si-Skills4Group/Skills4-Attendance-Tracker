@@ -1,0 +1,53 @@
+name: Inclusion data sync
+
+on:
+  schedule:
+    # 06:30 UTC -- after the Dataverse/Bud silver pipeline's own overnight
+    # run; adjust once the actual upstream schedule is confirmed.
+    - cron: "30 6 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-fs-sync.txt
+      - name: Offline unit tests (no Fabric/Azure/production access needed)
+        run: python -m unittest scripts/tests/test_sync_inclusion_from_fabric.py -v
+
+  sync:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Microsoft ODBC Driver 18 for SQL Server
+        run: |
+          curl -sSL -O https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
+          sudo dpkg -i packages-microsoft-prod.deb
+          sudo apt-get update
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc-dev
+
+      - run: pip install -r requirements-fs-sync.txt
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sync Inclusion data from Fabric
+        env:
+          DATABASE_URL: ${{ secrets.FS_SYNC_DATABASE_URL }}
+        run: python scripts/sync_inclusion_from_fabric.py

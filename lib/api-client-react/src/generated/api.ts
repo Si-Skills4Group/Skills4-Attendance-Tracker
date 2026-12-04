@@ -155,6 +155,11 @@ import type {
   GetTutorOutstandingRegistersParams,
   GetTutorReportV2Params,
   HealthStatus,
+  InclusionAccessInput,
+  InclusionApplicationBarrierListResponse,
+  InclusionConcern,
+  InclusionConcernActionListResponse,
+  InclusionConcernListResponse,
   LastAttendanceReportResponse,
   LatenessReportResponse,
   Learner,
@@ -187,6 +192,8 @@ import type {
   ListFsBudSyncJobItemsParams,
   ListFsBudSyncJobsParams,
   ListFsRequirementImportJobRowsParams,
+  ListInclusionApplicationBarriersParams,
+  ListInclusionConcernsParams,
   ListLearnerImportJobRowsParams,
   ListLearnersParams,
   ListScheduledAllocationsParams,
@@ -10169,6 +10176,72 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getChangeUserRoleMutationOptions(options));
     }
 
+export const getChangeInclusionAccessUrl = (id: number,) => {
+
+
+
+
+  return `/api/users/${id}/inclusion-access`
+}
+
+export const changeInclusionAccess = async (id: number,
+    inclusionAccessInput: InclusionAccessInput, options?: RequestInit): Promise<AuthUser> => {
+
+  return customFetch<AuthUser>(getChangeInclusionAccessUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(inclusionAccessInput)
+  }
+);}
+
+
+
+
+
+export const getChangeInclusionAccessMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeInclusionAccess>>, TError,{id: number;data: BodyType<InclusionAccessInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeInclusionAccess>>, TError,{id: number;data: BodyType<InclusionAccessInput>}, TContext> => {
+
+const mutationKey = ['changeInclusionAccess'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeInclusionAccess>>, {id: number;data: BodyType<InclusionAccessInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  changeInclusionAccess(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeInclusionAccessMutationResult = NonNullable<Awaited<ReturnType<typeof changeInclusionAccess>>>
+    export type ChangeInclusionAccessMutationBody = BodyType<InclusionAccessInput>
+    export type ChangeInclusionAccessMutationError = ErrorType<ErrorResponse>
+
+    export const useChangeInclusionAccess = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeInclusionAccess>>, TError,{id: number;data: BodyType<InclusionAccessInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof changeInclusionAccess>>,
+        TError,
+        {id: number;data: BodyType<InclusionAccessInput>},
+        TContext
+      > => {
+      return useMutation(getChangeInclusionAccessMutationOptions(options));
+    }
+
 export const getLinkUserTutorUrl = (id: number,) => {
 
 
@@ -13479,4 +13552,302 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getCommitFsBudSyncJobMutationOptions(options));
     }
+
+export const getListInclusionConcernsUrl = (params?: ListInclusionConcernsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/inclusion/concerns?${stringifiedParams}` : `/api/inclusion/concerns`
+}
+
+export const listInclusionConcerns = async (params?: ListInclusionConcernsParams, options?: RequestInit): Promise<InclusionConcernListResponse> => {
+
+  return customFetch<InclusionConcernListResponse>(getListInclusionConcernsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListInclusionConcernsQueryKey = (params?: ListInclusionConcernsParams,) => {
+    return [
+    `/api/inclusion/concerns`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListInclusionConcernsQueryOptions = <TData = Awaited<ReturnType<typeof listInclusionConcerns>>, TError = ErrorType<ErrorResponse>>(params?: ListInclusionConcernsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInclusionConcerns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInclusionConcernsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInclusionConcerns>>> = ({ signal }) => listInclusionConcerns(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInclusionConcerns>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListInclusionConcernsQueryResult = NonNullable<Awaited<ReturnType<typeof listInclusionConcerns>>>
+export type ListInclusionConcernsQueryError = ErrorType<ErrorResponse>
+
+
+
+export function useListInclusionConcerns<TData = Awaited<ReturnType<typeof listInclusionConcerns>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListInclusionConcernsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInclusionConcerns>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListInclusionConcernsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetInclusionConcernUrl = (concernId: number,) => {
+
+
+
+
+  return `/api/inclusion/concerns/${concernId}`
+}
+
+export const getInclusionConcern = async (concernId: number, options?: RequestInit): Promise<InclusionConcern> => {
+
+  return customFetch<InclusionConcern>(getGetInclusionConcernUrl(concernId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInclusionConcernQueryKey = (concernId: number,) => {
+    return [
+    `/api/inclusion/concerns/${concernId}`
+    ] as const;
+    }
+
+
+export const getGetInclusionConcernQueryOptions = <TData = Awaited<ReturnType<typeof getInclusionConcern>>, TError = ErrorType<ErrorResponse>>(concernId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInclusionConcern>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInclusionConcernQueryKey(concernId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInclusionConcern>>> = ({ signal }) => getInclusionConcern(concernId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: concernId !== null && concernId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInclusionConcern>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetInclusionConcernQueryResult = NonNullable<Awaited<ReturnType<typeof getInclusionConcern>>>
+export type GetInclusionConcernQueryError = ErrorType<ErrorResponse>
+
+
+
+export function useGetInclusionConcern<TData = Awaited<ReturnType<typeof getInclusionConcern>>, TError = ErrorType<ErrorResponse>>(
+ concernId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInclusionConcern>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetInclusionConcernQueryOptions(concernId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListInclusionConcernActionsUrl = (concernId: number,) => {
+
+
+
+
+  return `/api/inclusion/concerns/${concernId}/actions`
+}
+
+export const listInclusionConcernActions = async (concernId: number, options?: RequestInit): Promise<InclusionConcernActionListResponse> => {
+
+  return customFetch<InclusionConcernActionListResponse>(getListInclusionConcernActionsUrl(concernId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListInclusionConcernActionsQueryKey = (concernId: number,) => {
+    return [
+    `/api/inclusion/concerns/${concernId}/actions`
+    ] as const;
+    }
+
+
+export const getListInclusionConcernActionsQueryOptions = <TData = Awaited<ReturnType<typeof listInclusionConcernActions>>, TError = ErrorType<ErrorResponse>>(concernId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInclusionConcernActions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInclusionConcernActionsQueryKey(concernId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInclusionConcernActions>>> = ({ signal }) => listInclusionConcernActions(concernId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: concernId !== null && concernId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInclusionConcernActions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListInclusionConcernActionsQueryResult = NonNullable<Awaited<ReturnType<typeof listInclusionConcernActions>>>
+export type ListInclusionConcernActionsQueryError = ErrorType<ErrorResponse>
+
+
+
+export function useListInclusionConcernActions<TData = Awaited<ReturnType<typeof listInclusionConcernActions>>, TError = ErrorType<ErrorResponse>>(
+ concernId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInclusionConcernActions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListInclusionConcernActionsQueryOptions(concernId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListInclusionApplicationBarriersUrl = (params?: ListInclusionApplicationBarriersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/inclusion/application-barriers?${stringifiedParams}` : `/api/inclusion/application-barriers`
+}
+
+export const listInclusionApplicationBarriers = async (params?: ListInclusionApplicationBarriersParams, options?: RequestInit): Promise<InclusionApplicationBarrierListResponse> => {
+
+  return customFetch<InclusionApplicationBarrierListResponse>(getListInclusionApplicationBarriersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListInclusionApplicationBarriersQueryKey = (params?: ListInclusionApplicationBarriersParams,) => {
+    return [
+    `/api/inclusion/application-barriers`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListInclusionApplicationBarriersQueryOptions = <TData = Awaited<ReturnType<typeof listInclusionApplicationBarriers>>, TError = ErrorType<ErrorResponse>>(params?: ListInclusionApplicationBarriersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInclusionApplicationBarriers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInclusionApplicationBarriersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInclusionApplicationBarriers>>> = ({ signal }) => listInclusionApplicationBarriers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInclusionApplicationBarriers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListInclusionApplicationBarriersQueryResult = NonNullable<Awaited<ReturnType<typeof listInclusionApplicationBarriers>>>
+export type ListInclusionApplicationBarriersQueryError = ErrorType<ErrorResponse>
+
+
+
+export function useListInclusionApplicationBarriers<TData = Awaited<ReturnType<typeof listInclusionApplicationBarriers>>, TError = ErrorType<ErrorResponse>>(
+ params?: ListInclusionApplicationBarriersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInclusionApplicationBarriers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListInclusionApplicationBarriersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 

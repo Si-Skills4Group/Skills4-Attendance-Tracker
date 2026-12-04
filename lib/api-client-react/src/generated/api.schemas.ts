@@ -104,6 +104,7 @@ export interface AuthUser {
   createdAt?: string | null;
   /** @nullable */
   updatedAt?: string | null;
+  canViewInclusionData?: boolean;
 }
 
 export interface UserProvisionInput {
@@ -144,6 +145,10 @@ export interface UserRoleInput {
 export interface UserLinkTutorInput {
   /** @nullable */
   tutorId?: number | null;
+}
+
+export interface InclusionAccessInput {
+  canViewInclusionData: boolean;
 }
 
 export interface Tutor {
@@ -3180,6 +3185,94 @@ export interface FsBudSyncCommitInput {
   approvalReason: string;
 }
 
+export interface InclusionConcern {
+  id: number;
+  budConcernId: string;
+  learnerReference: string;
+  /** @nullable */
+  title: string | null;
+  /** @nullable */
+  description: string | null;
+  /** @nullable */
+  severity: string | null;
+  /** @nullable */
+  status: string | null;
+  /** @nullable */
+  closedReason: string | null;
+  /** @nullable */
+  openActions: number | null;
+  /** @nullable */
+  overdueActions: number | null;
+  /** @nullable */
+  completedActions: number | null;
+  /** @nullable */
+  daysConcernOpen: number | null;
+  /** @nullable */
+  createdAtSource: string | null;
+  /** @nullable */
+  lastModifiedAtSource: string | null;
+  syncedAt: string;
+  /** @nullable */
+  learnerName: string | null;
+  /** @nullable */
+  learnerRef: string | null;
+  /** @nullable */
+  learnerStatus: string | null;
+  /** @nullable */
+  cohortName: string | null;
+}
+
+export interface InclusionConcernListResponse {
+  items: InclusionConcern[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface InclusionConcernAction {
+  id: number;
+  budActionId: string;
+  budConcernId: string;
+  learnerReference: string;
+  /** @nullable */
+  actionDescription: string | null;
+  /** @nullable */
+  status: string | null;
+  /** @nullable */
+  dueDate: string | null;
+  /** @nullable */
+  overdue: boolean | null;
+  syncedAt: string;
+}
+
+export interface InclusionConcernActionListResponse {
+  items: InclusionConcernAction[];
+}
+
+export interface InclusionApplicationBarrier {
+  id: number;
+  budBarrierId: number;
+  /** @nullable */
+  learnerReference: string | null;
+  barrier: string;
+  /** @nullable */
+  createdAtSource: string | null;
+  /** @nullable */
+  lastModifiedAtSource: string | null;
+  syncedAt: string;
+  /** @nullable */
+  learnerName: string | null;
+  /** @nullable */
+  learnerRef: string | null;
+}
+
+export interface InclusionApplicationBarrierListResponse {
+  items: InclusionApplicationBarrier[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export type PeriodParamParameter = typeof PeriodParamParameter[keyof typeof PeriodParamParameter];
 
 
@@ -3814,6 +3907,22 @@ pageSize?: number;
 
 export type ListFsBudSyncJobItemsParams = {
 matchStatus?: FsBudSyncMatchStatus;
+page?: number;
+pageSize?: number;
+};
+
+export type ListInclusionConcernsParams = {
+learnerReference?: string;
+cohortId?: number;
+status?: string;
+severity?: string;
+page?: number;
+pageSize?: number;
+};
+
+export type ListInclusionApplicationBarriersParams = {
+learnerReference?: string;
+barrier?: string;
 page?: number;
 pageSize?: number;
 };

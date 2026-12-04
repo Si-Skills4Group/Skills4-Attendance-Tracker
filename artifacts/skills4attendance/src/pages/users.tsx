@@ -6,6 +6,7 @@ import {
   useActivateUser,
   useDeactivateUser,
   useChangeUserRole,
+  useChangeInclusionAccess,
   useLinkUserTutor,
   type AuthUser,
   type UserRole,
@@ -18,6 +19,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errors";
 import { ShieldCheck, UserPlus } from "lucide-react";
@@ -53,6 +55,7 @@ export default function UsersPage() {
   const deactivateMutation = useDeactivateUser();
   const roleMutation = useChangeUserRole();
   const linkTutorMutation = useLinkUserTutor();
+  const inclusionAccessMutation = useChangeInclusionAccess();
 
   const provision = () => {
     provisionMutation.mutate(
@@ -109,6 +112,13 @@ export default function UsersPage() {
 
   const handleTutorLink = (user: AuthUser, tutorId: number | null) => {
     linkTutorMutation.mutate({ id: user.id, data: { tutorId } }, { onError: onError("Could not link tutor") });
+  };
+
+  const handleInclusionAccessChange = (user: AuthUser, canViewInclusionData: boolean) => {
+    inclusionAccessMutation.mutate(
+      { id: user.id, data: { canViewInclusionData } },
+      { onError: onError("Could not change Inclusion data access") },
+    );
   };
 
   return (
@@ -199,6 +209,7 @@ export default function UsersPage() {
               <TableHead>Role</TableHead>
               <TableHead>Tutor</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>Inclusion data access</TableHead>
               <TableHead>Entra object ID</TableHead>
               <TableHead>Last Login</TableHead>
               <TableHead>Created</TableHead>
@@ -207,9 +218,9 @@ export default function UsersPage() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={8}>Loading users...</TableCell></TableRow>
+              <TableRow><TableCell colSpan={9}>Loading users...</TableCell></TableRow>
             ) : users.length === 0 ? (
-              <TableRow><TableCell colSpan={8}>No users found.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={9}>No users found.</TableCell></TableRow>
             ) : (
               users.map((user) => (
                 <TableRow key={user.id}>
@@ -245,6 +256,13 @@ export default function UsersPage() {
                     <Badge variant={user.active ? "default" : "secondary"}>
                       {user.active ? "Active" : "Inactive"}
                     </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Switch
+                      checked={user.canViewInclusionData ?? false}
+                      onCheckedChange={(checked) => handleInclusionAccessChange(user, checked)}
+                      aria-label="Inclusion data access"
+                    />
                   </TableCell>
                   <TableCell className="font-mono text-xs max-w-56 truncate">{user.entraObjectId || "Not mapped"}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
