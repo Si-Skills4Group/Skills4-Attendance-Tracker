@@ -9191,7 +9191,7 @@ components:
         id: { type: integer }
         budBarrierId: { type: integer }
         learnerReference: { type: ["string", "null"] }
-        barrier: { type: string }
+        barrier: { type: ["string", "null"] }
         createdAtSource: { type: ["string", "null"], format: date-time }
         lastModifiedAtSource: { type: ["string", "null"], format: date-time }
         syncedAt: { type: string, format: date-time }

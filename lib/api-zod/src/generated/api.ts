@@ -6590,7 +6590,7 @@ export const ListInclusionApplicationBarriersResponse = zod.object({
   "id": zod.number(),
   "budBarrierId": zod.number(),
   "learnerReference": zod.string().nullable(),
-  "barrier": zod.string(),
+  "barrier": zod.string().nullable(),
   "createdAtSource": zod.coerce.date().nullable(),
   "lastModifiedAtSource": zod.coerce.date().nullable(),
   "syncedAt": zod.coerce.date(),
