@@ -39,7 +39,8 @@ export const LoginResponse = zod.object({
   "entraTenantId": zod.string().nullish(),
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
-  "updatedAt": zod.coerce.date().nullish()
+  "updatedAt": zod.coerce.date().nullish(),
+  "canViewInclusionData": zod.boolean().optional()
 })
 
 
@@ -59,7 +60,8 @@ export const GetCurrentUserResponse = zod.object({
   "entraTenantId": zod.string().nullish(),
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
-  "updatedAt": zod.coerce.date().nullish()
+  "updatedAt": zod.coerce.date().nullish(),
+  "canViewInclusionData": zod.boolean().optional()
 })
 
 
@@ -4932,7 +4934,8 @@ export const ListUsersResponseItem = zod.object({
   "entraTenantId": zod.string().nullish(),
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
-  "updatedAt": zod.coerce.date().nullish()
+  "updatedAt": zod.coerce.date().nullish(),
+  "canViewInclusionData": zod.boolean().optional()
 })
 export const ListUsersResponse = zod.array(ListUsersResponseItem)
 
@@ -4968,7 +4971,8 @@ export const ProvisionUserResponse = zod.object({
   "entraTenantId": zod.string().nullish(),
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
-  "updatedAt": zod.coerce.date().nullish()
+  "updatedAt": zod.coerce.date().nullish(),
+  "canViewInclusionData": zod.boolean().optional()
 })
 
 
@@ -4989,7 +4993,8 @@ export const GetUserResponse = zod.object({
   "entraTenantId": zod.string().nullish(),
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
-  "updatedAt": zod.coerce.date().nullish()
+  "updatedAt": zod.coerce.date().nullish(),
+  "canViewInclusionData": zod.boolean().optional()
 })
 
 
@@ -5024,7 +5029,8 @@ export const UpdateUserResponse = zod.object({
   "entraTenantId": zod.string().nullish(),
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
-  "updatedAt": zod.coerce.date().nullish()
+  "updatedAt": zod.coerce.date().nullish(),
+  "canViewInclusionData": zod.boolean().optional()
 })
 
 
@@ -5045,7 +5051,8 @@ export const ActivateUserResponse = zod.object({
   "entraTenantId": zod.string().nullish(),
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
-  "updatedAt": zod.coerce.date().nullish()
+  "updatedAt": zod.coerce.date().nullish(),
+  "canViewInclusionData": zod.boolean().optional()
 })
 
 
@@ -5066,7 +5073,8 @@ export const DeactivateUserResponse = zod.object({
   "entraTenantId": zod.string().nullish(),
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
-  "updatedAt": zod.coerce.date().nullish()
+  "updatedAt": zod.coerce.date().nullish(),
+  "canViewInclusionData": zod.boolean().optional()
 })
 
 
@@ -5091,7 +5099,34 @@ export const ChangeUserRoleResponse = zod.object({
   "entraTenantId": zod.string().nullish(),
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
-  "updatedAt": zod.coerce.date().nullish()
+  "updatedAt": zod.coerce.date().nullish(),
+  "canViewInclusionData": zod.boolean().optional()
+})
+
+
+export const ChangeInclusionAccessParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ChangeInclusionAccessBody = zod.object({
+  "canViewInclusionData": zod.boolean()
+})
+
+export const ChangeInclusionAccessResponse = zod.object({
+  "id": zod.number(),
+  "firstName": zod.string(),
+  "lastName": zod.string(),
+  "displayName": zod.string().nullish(),
+  "email": zod.string(),
+  "role": zod.enum(['admin', 'tutor']),
+  "active": zod.boolean(),
+  "tutorId": zod.number().nullish(),
+  "entraObjectId": zod.string().nullish(),
+  "entraTenantId": zod.string().nullish(),
+  "lastLoginAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date().nullish(),
+  "updatedAt": zod.coerce.date().nullish(),
+  "canViewInclusionData": zod.boolean().optional()
 })
 
 
@@ -5116,7 +5151,8 @@ export const LinkUserTutorResponse = zod.object({
   "entraTenantId": zod.string().nullish(),
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
-  "updatedAt": zod.coerce.date().nullish()
+  "updatedAt": zod.coerce.date().nullish(),
+  "canViewInclusionData": zod.boolean().optional()
 })
 
 
@@ -6450,6 +6486,120 @@ export const CommitFsBudSyncJobResponse = zod.object({
   "approvalReason": zod.string().nullable(),
   "correlationId": zod.string().nullable(),
   "errorSummary": zod.string().nullable()
+})
+
+
+export const listInclusionConcernsQueryPageDefault = 1;
+export const listInclusionConcernsQueryPageSizeDefault = 25;
+
+export const ListInclusionConcernsQueryParams = zod.object({
+  "learnerReference": zod.coerce.string().optional(),
+  "cohortId": zod.coerce.number().optional(),
+  "status": zod.coerce.string().optional(),
+  "severity": zod.coerce.string().optional(),
+  "page": zod.coerce.number().default(listInclusionConcernsQueryPageDefault),
+  "pageSize": zod.coerce.number().default(listInclusionConcernsQueryPageSizeDefault)
+})
+
+export const ListInclusionConcernsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "budConcernId": zod.string(),
+  "learnerReference": zod.string(),
+  "title": zod.string().nullable(),
+  "description": zod.string().nullable(),
+  "severity": zod.string().nullable(),
+  "status": zod.string().nullable(),
+  "closedReason": zod.string().nullable(),
+  "openActions": zod.number().nullable(),
+  "overdueActions": zod.number().nullable(),
+  "completedActions": zod.number().nullable(),
+  "daysConcernOpen": zod.number().nullable(),
+  "createdAtSource": zod.coerce.date().nullable(),
+  "lastModifiedAtSource": zod.coerce.date().nullable(),
+  "syncedAt": zod.coerce.date(),
+  "learnerName": zod.string().nullable(),
+  "learnerRef": zod.string().nullable(),
+  "learnerStatus": zod.string().nullable(),
+  "cohortName": zod.string().nullable()
+})),
+  "total": zod.number(),
+  "page": zod.number(),
+  "pageSize": zod.number()
+})
+
+
+export const GetInclusionConcernParams = zod.object({
+  "concernId": zod.coerce.number()
+})
+
+export const GetInclusionConcernResponse = zod.object({
+  "id": zod.number(),
+  "budConcernId": zod.string(),
+  "learnerReference": zod.string(),
+  "title": zod.string().nullable(),
+  "description": zod.string().nullable(),
+  "severity": zod.string().nullable(),
+  "status": zod.string().nullable(),
+  "closedReason": zod.string().nullable(),
+  "openActions": zod.number().nullable(),
+  "overdueActions": zod.number().nullable(),
+  "completedActions": zod.number().nullable(),
+  "daysConcernOpen": zod.number().nullable(),
+  "createdAtSource": zod.coerce.date().nullable(),
+  "lastModifiedAtSource": zod.coerce.date().nullable(),
+  "syncedAt": zod.coerce.date(),
+  "learnerName": zod.string().nullable(),
+  "learnerRef": zod.string().nullable(),
+  "learnerStatus": zod.string().nullable(),
+  "cohortName": zod.string().nullable()
+})
+
+
+export const ListInclusionConcernActionsParams = zod.object({
+  "concernId": zod.coerce.number()
+})
+
+export const ListInclusionConcernActionsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "budActionId": zod.string(),
+  "budConcernId": zod.string(),
+  "learnerReference": zod.string(),
+  "actionDescription": zod.string().nullable(),
+  "status": zod.string().nullable(),
+  "dueDate": zod.coerce.date().nullable(),
+  "overdue": zod.boolean().nullable(),
+  "syncedAt": zod.coerce.date()
+}))
+})
+
+
+export const listInclusionApplicationBarriersQueryPageDefault = 1;
+export const listInclusionApplicationBarriersQueryPageSizeDefault = 25;
+
+export const ListInclusionApplicationBarriersQueryParams = zod.object({
+  "learnerReference": zod.coerce.string().optional(),
+  "barrier": zod.coerce.string().optional(),
+  "page": zod.coerce.number().default(listInclusionApplicationBarriersQueryPageDefault),
+  "pageSize": zod.coerce.number().default(listInclusionApplicationBarriersQueryPageSizeDefault)
+})
+
+export const ListInclusionApplicationBarriersResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "budBarrierId": zod.number(),
+  "learnerReference": zod.string().nullable(),
+  "barrier": zod.string(),
+  "createdAtSource": zod.coerce.date().nullable(),
+  "lastModifiedAtSource": zod.coerce.date().nullable(),
+  "syncedAt": zod.coerce.date(),
+  "learnerName": zod.string().nullable(),
+  "learnerRef": zod.string().nullable()
+})),
+  "total": zod.number(),
+  "page": zod.number(),
+  "pageSize": zod.number()
 })
 
 

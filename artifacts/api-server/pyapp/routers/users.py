@@ -42,6 +42,10 @@ class UserLinkTutorInput(BaseModel):
     tutorId: int | None = None
 
 
+class InclusionAccessInput(BaseModel):
+    canViewInclusionData: bool
+
+
 def _validate_role_mapping(role: str, tutor_id: int | None) -> None:
     if role not in {"admin", "tutor"}:
         raise HTTPException(status_code=400, detail="role must be admin or tutor")
@@ -315,6 +319,38 @@ def change_user_role(user_id: int, payload: UserRoleInput, request: Request, ses
     write_audit_log(
         request,
         action="role_change",
+        entity_type="user",
+        entity_id=user_id,
+        previous_value=_user_public(existing),
+        new_value=_user_public(updated),
+    )
+    return _user_public(updated)
+
+
+@router.post("/users/{user_id}/inclusion-access")
+def change_inclusion_access(
+    user_id: int, payload: InclusionAccessInput, request: Request, session: dict = Depends(require_admin)
+):
+    """A per-user grant, independent of role -- see auth.require_inclusion_access.
+    Not routed through _apply_user_updates, which is scoped to the
+    role/tutor-linking fields and their own protection rules; this grant
+    has none of those (an admin can freely grant/revoke their own access,
+    unlike the final-active-admin protections on role/active)."""
+    with get_cursor() as cur:
+        cur.execute(f"{USER_SELECT} WHERE id = %s", (user_id,))
+        existing = cur.fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="User not found")
+        cur.execute(
+            "UPDATE users SET can_view_inclusion_data = %s, updated_at = now() WHERE id = %s",
+            (payload.canViewInclusionData, user_id),
+        )
+        cur.execute(f"{USER_SELECT} WHERE id = %s", (user_id,))
+        updated = cur.fetchone()
+
+    write_audit_log(
+        request,
+        action="inclusion_access_granted" if payload.canViewInclusionData else "inclusion_access_revoked",
         entity_type="user",
         entity_id=user_id,
         previous_value=_user_public(existing),

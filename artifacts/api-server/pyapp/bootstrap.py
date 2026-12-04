@@ -1264,6 +1264,73 @@ CREATE INDEX IF NOT EXISTS idx_fs_bud_sync_item_match_status ON fs_bud_sync_item
 ALTER TABLE fs_bud_sync_item DROP CONSTRAINT IF EXISTS fs_bud_sync_item_match_status_check;
 ALTER TABLE fs_bud_sync_item ADD CONSTRAINT fs_bud_sync_item_match_status_check
   CHECK (match_status IN ('new', 'changed', 'unchanged', 'unmatched', 'blocked_by_clear'));
+
+-- Bud Inclusion data (wellbeing/safeguarding concerns, their follow-up
+-- actions, and barriers flagged at the application stage) -- sourced from
+-- Fabric s4g_silver.dbo.inclusion_concerns / inclusion_concern_actions /
+-- inclusion_application_barriers (Bud DWH); this app's own code never
+-- writes to these. All three are disposable, fully-overwritable mirrors --
+-- a refresh is a DELETE + bulk INSERT, never a row-by-row upsert -- same
+-- rule as bud_functional_skill_progress. Contains free-text special-
+-- category data (mental health, medical details); access is gated by
+-- users.can_view_inclusion_data, not by role -- see pyapp/auth.py's
+-- require_inclusion_access.
+CREATE TABLE IF NOT EXISTS bud_inclusion_concern (
+  id serial PRIMARY KEY,
+  bud_concern_id text NOT NULL UNIQUE,
+  learner_reference text NOT NULL,
+  title text,
+  description text,
+  severity text,
+  status text,
+  closed_reason text,
+  open_actions integer,
+  overdue_actions integer,
+  completed_actions integer,
+  days_concern_open integer,
+  created_at_source timestamptz,
+  last_modified_at_source timestamptz,
+  synced_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bud_inclusion_concern_learner_ref ON bud_inclusion_concern (learner_reference);
+
+-- learner_reference is inherited from the parent concern at sync time
+-- (inclusion_concern_actions has no learning_plan_id of its own), kept
+-- denormalized here so callers never need to join back to the concern
+-- just to filter/list actions by learner.
+CREATE TABLE IF NOT EXISTS bud_inclusion_concern_action (
+  id serial PRIMARY KEY,
+  bud_action_id text NOT NULL UNIQUE,
+  bud_concern_id text NOT NULL,
+  learner_reference text NOT NULL,
+  action_description text,
+  status text,
+  due_date date,
+  overdue boolean,
+  synced_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bud_inclusion_concern_action_concern ON bud_inclusion_concern_action (bud_concern_id);
+CREATE INDEX IF NOT EXISTS idx_bud_inclusion_concern_action_learner_ref ON bud_inclusion_concern_action (learner_reference);
+
+-- learner_reference is nullable here, unlike the other two Inclusion
+-- tables: a barrier raised during the application/recruitment stage may
+-- never resolve to an enrolled learner (e.g. the application was later
+-- withdrawn) -- that is a legitimate outcome, not a sync error.
+CREATE TABLE IF NOT EXISTS bud_inclusion_application_barrier (
+  id serial PRIMARY KEY,
+  bud_barrier_id integer NOT NULL UNIQUE,
+  learner_reference text,
+  barrier text NOT NULL,
+  created_at_source timestamptz,
+  last_modified_at_source timestamptz,
+  synced_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_bud_inclusion_application_barrier_learner_ref ON bud_inclusion_application_barrier (learner_reference);
+
+-- Per-user grant for viewing Inclusion data, independent of role -- an
+-- admin does not automatically get access; it must be explicitly turned
+-- on for each person, same as any other named individual.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS can_view_inclusion_data boolean NOT NULL DEFAULT false;
 """
 
 

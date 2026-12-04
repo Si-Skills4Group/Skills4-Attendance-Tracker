@@ -3640,6 +3640,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /users/{id}/inclusion-access:
+    post:
+      operationId: changeInclusionAccess
+      tags: [users]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InclusionAccessInput"
+      responses:
+        "200":
+          description: Inclusion data access grant changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /users/{id}/link-tutor:
     post:
       operationId: linkUserTutor
@@ -4867,6 +4895,116 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /inclusion/concerns:
+    get:
+      operationId: listInclusionConcerns
+      tags: [inclusion]
+      parameters:
+        - name: learnerReference
+          in: query
+          schema: { type: string }
+        - name: cohortId
+          in: query
+          schema: { type: integer }
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: severity
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, default: 25 }
+      responses:
+        "200":
+          description: Paginated Inclusion concerns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InclusionConcernListResponse"
+        "403":
+          description: Caller has not been granted Inclusion data access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /inclusion/concerns/{concernId}:
+    get:
+      operationId: getInclusionConcern
+      tags: [inclusion]
+      parameters:
+        - name: concernId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: A single Inclusion concern
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InclusionConcern"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /inclusion/concerns/{concernId}/actions:
+    get:
+      operationId: listInclusionConcernActions
+      tags: [inclusion]
+      parameters:
+        - name: concernId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: Follow-up actions for a single Inclusion concern
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InclusionConcernActionListResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /inclusion/application-barriers:
+    get:
+      operationId: listInclusionApplicationBarriers
+      tags: [inclusion]
+      parameters:
+        - name: learnerReference
+          in: query
+          schema: { type: string }
+        - name: barrier
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, default: 25 }
+      responses:
+        "200":
+          description: Paginated Inclusion application barriers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InclusionApplicationBarrierListResponse"
+        "403":
+          description: Caller has not been granted Inclusion data access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
 components:
   parameters:
@@ -4997,6 +5135,7 @@ components:
         lastLoginAt: { type: ["string", "null"], format: date-time }
         createdAt: { type: ["string", "null"], format: date-time }
         updatedAt: { type: ["string", "null"], format: date-time }
+        canViewInclusionData: { type: boolean }
 
     UserProvisionInput:
       type: object
@@ -5033,6 +5172,12 @@ components:
       type: object
       properties:
         tutorId: { type: ["integer", "null"] }
+
+    InclusionAccessInput:
+      type: object
+      required: [canViewInclusionData]
+      properties:
+        canViewInclusionData: { type: boolean }
 
     Tutor:
       type: object
@@ -8948,3 +9093,118 @@ components:
           items: { type: integer }
           minItems: 1
         approvalReason: { type: string, minLength: 1 }
+
+    InclusionConcern:
+      type: object
+      required:
+        [
+          id,
+          budConcernId,
+          learnerReference,
+          title,
+          description,
+          severity,
+          status,
+          closedReason,
+          openActions,
+          overdueActions,
+          completedActions,
+          daysConcernOpen,
+          createdAtSource,
+          lastModifiedAtSource,
+          syncedAt,
+          learnerName,
+          learnerRef,
+          learnerStatus,
+          cohortName,
+        ]
+      properties:
+        id: { type: integer }
+        budConcernId: { type: string }
+        learnerReference: { type: string }
+        title: { type: ["string", "null"] }
+        description: { type: ["string", "null"] }
+        severity: { type: ["string", "null"] }
+        status: { type: ["string", "null"] }
+        closedReason: { type: ["string", "null"] }
+        openActions: { type: ["integer", "null"] }
+        overdueActions: { type: ["integer", "null"] }
+        completedActions: { type: ["integer", "null"] }
+        daysConcernOpen: { type: ["integer", "null"] }
+        createdAtSource: { type: ["string", "null"], format: date-time }
+        lastModifiedAtSource: { type: ["string", "null"], format: date-time }
+        syncedAt: { type: string, format: date-time }
+        learnerName: { type: ["string", "null"] }
+        learnerRef: { type: ["string", "null"] }
+        learnerStatus: { type: ["string", "null"] }
+        cohortName: { type: ["string", "null"] }
+
+    InclusionConcernListResponse:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/InclusionConcern" }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+
+    InclusionConcernAction:
+      type: object
+      required:
+        [id, budActionId, budConcernId, learnerReference, actionDescription, status, dueDate, overdue, syncedAt]
+      properties:
+        id: { type: integer }
+        budActionId: { type: string }
+        budConcernId: { type: string }
+        learnerReference: { type: string }
+        actionDescription: { type: ["string", "null"] }
+        status: { type: ["string", "null"] }
+        dueDate: { type: ["string", "null"], format: date }
+        overdue: { type: ["boolean", "null"] }
+        syncedAt: { type: string, format: date-time }
+
+    InclusionConcernActionListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/InclusionConcernAction" }
+
+    InclusionApplicationBarrier:
+      type: object
+      required:
+        [
+          id,
+          budBarrierId,
+          learnerReference,
+          barrier,
+          createdAtSource,
+          lastModifiedAtSource,
+          syncedAt,
+          learnerName,
+          learnerRef,
+        ]
+      properties:
+        id: { type: integer }
+        budBarrierId: { type: integer }
+        learnerReference: { type: ["string", "null"] }
+        barrier: { type: string }
+        createdAtSource: { type: ["string", "null"], format: date-time }
+        lastModifiedAtSource: { type: ["string", "null"], format: date-time }
+        syncedAt: { type: string, format: date-time }
+        learnerName: { type: ["string", "null"] }
+        learnerRef: { type: ["string", "null"] }
+
+    InclusionApplicationBarrierListResponse:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/InclusionApplicationBarrier" }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }

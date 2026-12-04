@@ -56,4 +56,18 @@ describe('ReportsHubPage', () => {
     const link = screen.getByText('Absence Analysis').closest('a');
     expect(link).toHaveAttribute('href', '/reports/absence');
   });
+
+  it('hides the Inclusion Concerns card for an admin who has not been granted access', () => {
+    mockCurrentUser = { data: { firstName: 'Alex', role: 'admin', tutorId: null, canViewInclusionData: false } };
+    renderHub();
+
+    expect(screen.queryByText('Inclusion Concerns')).not.toBeInTheDocument();
+  });
+
+  it('shows the Inclusion Concerns card for a tutor who has been granted access', () => {
+    mockCurrentUser = { data: { firstName: 'Tam', role: 'tutor', tutorId: 10, canViewInclusionData: true } };
+    renderHub();
+
+    expect(screen.getByText('Inclusion Concerns')).toBeInTheDocument();
+  });
 });

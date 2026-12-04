@@ -18,6 +18,7 @@ import {
   BookOpenCheck,
   ListChecks,
   Activity,
+  HeartHandshake,
 } from "lucide-react";
 
 interface ReportCard {
@@ -26,6 +27,7 @@ interface ReportCard {
   description: string;
   icon: React.ComponentType<{ className?: string }>;
   adminOnly?: boolean;
+  requiresInclusionAccess?: boolean;
 }
 
 const CARDS: ReportCard[] = [
@@ -42,12 +44,13 @@ const CARDS: ReportCard[] = [
   { href: "/reports/allocation-history", title: "Allocation History", description: "Learner transfers between tutors and cohorts over time.", icon: History, adminOnly: true },
   { href: "/reports/participation", title: "Session Participation", description: "Expected vs. attended learner-sessions including confirmed catch-up, clearly separate from the attendance percentage.", icon: ListChecks },
   { href: "/reports/engagement-recency", title: "Engagement Recency", description: "The most recent recorded engagement per learner across attendance, Bud and catch-up, with source and traceability.", icon: Activity },
+  { href: "/reports/inclusion-concerns", title: "Inclusion Concerns", description: "Wellbeing and safeguarding concerns, their follow-up actions, and application barriers. Visible only to people explicitly granted access.", icon: HeartHandshake, requiresInclusionAccess: true },
 ];
 
 export default function ReportsHubPage() {
   const { data: user } = useGetCurrentUser();
   const isAdmin = user?.role === "admin";
-  const cards = CARDS.filter((c) => !c.adminOnly || isAdmin);
+  const cards = CARDS.filter((c) => (!c.adminOnly || isAdmin) && (!c.requiresInclusionAccess || user?.canViewInclusionData));
 
   return (
     <div className="p-6 md:p-8 max-w-7xl mx-auto w-full">

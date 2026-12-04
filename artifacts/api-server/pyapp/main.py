@@ -49,6 +49,7 @@ from .routers import (
     fs_bud_sync,
     tutor_identity,
     bud_missing_source,
+    inclusion,
 )
 
 configure_logging()
@@ -179,6 +180,7 @@ for router in (
     fs_bud_sync.router,
     tutor_identity.router,
     bud_missing_source.router,
+    inclusion.router,
 ):
     app.include_router(router, prefix="/api")
 
