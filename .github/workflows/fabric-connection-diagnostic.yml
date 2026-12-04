@@ -43,3 +43,8 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Read-only identity, item and SQL connection checks
         run: python scripts/diagnose_fabric_ci.py
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: Independent Microsoft SQL client comparison (read only)
+        run: dotnet run --project scripts/fabric-ci-sqlclient/FabricSqlClientProbe.csproj --configuration Release
