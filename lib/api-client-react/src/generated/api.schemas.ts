@@ -3254,7 +3254,8 @@ export interface InclusionApplicationBarrier {
   budBarrierId: number;
   /** @nullable */
   learnerReference: string | null;
-  barrier: string;
+  /** @nullable */
+  barrier: string | null;
   /** @nullable */
   createdAtSource: string | null;
   /** @nullable */

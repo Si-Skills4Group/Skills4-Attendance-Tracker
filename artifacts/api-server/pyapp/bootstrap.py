@@ -1315,17 +1315,20 @@ CREATE INDEX IF NOT EXISTS idx_bud_inclusion_concern_action_learner_ref ON bud_i
 -- learner_reference is nullable here, unlike the other two Inclusion
 -- tables: a barrier raised during the application/recruitment stage may
 -- never resolve to an enrolled learner (e.g. the application was later
--- withdrawn) -- that is a legitimate outcome, not a sync error.
+-- withdrawn) -- that is a legitimate outcome, not a sync error. barrier
+-- is also nullable -- Bud's own source data has rows with no barrier
+-- type recorded (confirmed via a live sync, bud_barrier_id 1738).
 CREATE TABLE IF NOT EXISTS bud_inclusion_application_barrier (
   id serial PRIMARY KEY,
   bud_barrier_id integer NOT NULL UNIQUE,
   learner_reference text,
-  barrier text NOT NULL,
+  barrier text,
   created_at_source timestamptz,
   last_modified_at_source timestamptz,
   synced_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_bud_inclusion_application_barrier_learner_ref ON bud_inclusion_application_barrier (learner_reference);
+ALTER TABLE bud_inclusion_application_barrier ALTER COLUMN barrier DROP NOT NULL;
 
 -- Per-user grant for viewing Inclusion data, independent of role -- an
 -- admin does not automatically get access; it must be explicitly turned

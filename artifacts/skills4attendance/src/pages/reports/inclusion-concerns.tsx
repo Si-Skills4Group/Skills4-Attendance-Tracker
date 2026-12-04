@@ -312,7 +312,7 @@ function BarriersTab() {
                           <span className="text-muted-foreground">Not yet enrolled (application stage)</span>
                         )}
                       </TableCell>
-                      <TableCell><Badge variant="outline">{barrier.barrier}</Badge></TableCell>
+                      <TableCell><Badge variant="outline">{barrier.barrier ?? "Not specified"}</Badge></TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {barrier.createdAtSource ? format(new Date(barrier.createdAtSource), "d MMM yyyy") : "—"}
                       </TableCell>
