@@ -135,6 +135,26 @@ export default function FsBudSyncTrialPage() {
     query: { enabled: activeJobId !== null, queryKey: getListFsBudSyncJobItemsQueryKey(activeJobId ?? 0, unchangedParams) },
   });
 
+  // Commit must act on every approved item in the job, not just whatever
+  // page of New/Changed happens to be on screen -- fetched separately from
+  // the paginated display queries above, sized to the job's own counts so
+  // it always covers the whole set regardless of which page the admin last
+  // viewed when they press Commit.
+  const commitScopeNewParams = { matchStatus: "new" as const, page: 1, pageSize: Math.max(job?.newCount ?? 0, 1) };
+  const commitScopeChangedParams = { matchStatus: "changed" as const, page: 1, pageSize: Math.max(job?.changedCount ?? 0, 1) };
+  const { data: commitScopeNewItems } = useListFsBudSyncJobItems(activeJobId ?? 0, commitScopeNewParams, {
+    query: {
+      enabled: activeJobId !== null && !!job && job.newCount > 0,
+      queryKey: getListFsBudSyncJobItemsQueryKey(activeJobId ?? 0, commitScopeNewParams),
+    },
+  });
+  const { data: commitScopeChangedItems } = useListFsBudSyncJobItems(activeJobId ?? 0, commitScopeChangedParams, {
+    query: {
+      enabled: activeJobId !== null && !!job && job.changedCount > 0,
+      queryKey: getListFsBudSyncJobItemsQueryKey(activeJobId ?? 0, commitScopeChangedParams),
+    },
+  });
+
   const itemsByTab: Record<FsBudSyncMatchStatus, { items: FsBudSyncItem[]; total: number } | undefined> = {
     new: newItems, changed: changedItems, blocked_by_clear: blockedItems, unmatched: unmatchedItems, unchanged: unchangedItems,
   };
@@ -206,11 +226,11 @@ export default function FsBudSyncTrialPage() {
     );
   };
 
-  // approvedItems is drawn only from the currently-loaded (visible) pages of
-  // the New/Changed tabs -- an item approved on a page that is no longer
-  // loaded when Commit is pressed will not be included. This mirrors the
-  // same accepted limitation in aptem-sync-trial.tsx/bud-sync-trial.tsx.
-  const approvableItems = [...(newItems?.items ?? []), ...(changedItems?.items ?? [])];
+  // Drawn from commitScopeNewItems/commitScopeChangedItems (sized to the
+  // job's full New/Changed counts), not the paginated display queries --
+  // otherwise an item approved on a page that is no longer the one on
+  // screen when Commit is pressed would silently be left out.
+  const approvableItems = [...(commitScopeNewItems?.items ?? []), ...(commitScopeChangedItems?.items ?? [])];
   const approvedItems = approvableItems.filter((i) => i.approved && !i.applied);
 
   const runCommit = () => {

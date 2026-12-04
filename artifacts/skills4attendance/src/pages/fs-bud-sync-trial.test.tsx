@@ -63,8 +63,11 @@ vi.mock('@workspace/api-client-react', () => ({
   useGetFsBudSyncJob: () => ({ data: currentJob }),
   useGetFsBudSyncJobSummary: () => ({ data: currentSummary }),
   useListFsBudSyncJobItems: (_jobId: number, params: { matchStatus?: string; page?: number; pageSize?: number }) => {
-    const items = itemsByStatus[params?.matchStatus ?? ''] ?? [];
-    return { data: { items, total: items.length, page: params?.page ?? 1, pageSize: params?.pageSize ?? 25 }, isLoading: false };
+    const all = itemsByStatus[params?.matchStatus ?? ''] ?? [];
+    const page = params?.page ?? 1;
+    const pageSize = params?.pageSize ?? 25;
+    const items = all.slice((page - 1) * pageSize, page * pageSize);
+    return { data: { items, total: all.length, page, pageSize }, isLoading: false };
   },
   getGetFsBudSyncStatusQueryKey: () => ['fs-bud-sync-status'],
   getGetFsBudSyncJobQueryKey: (id: number) => ['fs-bud-sync-job', id],
@@ -196,6 +199,33 @@ describe('FsBudSyncTrialPage', () => {
 
     expect(mutateSpies.commit).toHaveBeenCalledWith(
       expect.objectContaining({ jobId: 9, data: { itemIds: [2], approvalReason: 'Reviewed and approved' } }),
+      expect.anything(),
+    );
+  });
+
+  it('commits every approved item across the whole job, not just the currently-displayed page', async () => {
+    activateJob();
+    // 50 approved New items -- the New tab's own display is paginated 25 at
+    // a time and defaults to showing only the first page, but every one of
+    // the 50 must still end up in the commit, same as if they'd been
+    // approved a page at a time and the admin never paged back to page 1.
+    const approvedItems = Array.from({ length: 50 }, (_, i) =>
+      makeItem({ id: i + 1, matchStatus: 'new', approved: true, learnerName: `Learner ${i + 1}` }));
+    itemsByStatus = { ...itemsByStatus, new: approvedItems };
+    currentJob = { ...currentJob, newCount: 50 };
+    const user = userEvent.setup();
+    renderWithQueryClient(<FsBudSyncTrialPage />);
+
+    await user.click(screen.getByRole('button', { name: /Commit 50 Approved Changes?/i }));
+    const reasonInput = screen.getByLabelText(/approval reason/i);
+    await user.type(reasonInput, 'Reviewed and approved');
+    await user.click(screen.getByRole('button', { name: /Confirm Commit/i }));
+
+    expect(mutateSpies.commit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        jobId: 9,
+        data: { itemIds: Array.from({ length: 50 }, (_, i) => i + 1), approvalReason: 'Reviewed and approved' },
+      }),
       expect.anything(),
     );
   });
