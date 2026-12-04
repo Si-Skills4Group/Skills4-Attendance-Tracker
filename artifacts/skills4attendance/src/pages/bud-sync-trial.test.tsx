@@ -142,11 +142,21 @@ vi.mock('@workspace/api-client-react', () => ({
   useGetBudSyncJobSummary: () => ({ data: currentSummary }),
   useListLearners: () => ({ data: { items: [], total: 0, page: 1, pageSize: 10 } }),
   useListBudSyncJobItems: (_jobId: number, params: { matchStatus?: string; page?: number; pageSize?: number }) => {
+    const newLearnerTotal = newLearnersTotalOverride ?? (newLearnerItemsByPage ? Object.values(newLearnerItemsByPage).flat().length : newLearnerItems.length);
+    // A request whose pageSize already covers the whole total (as a
+    // commit-scope fetch does) returns every page's items concatenated,
+    // same as a real backend paginating over the full set in one go --
+    // not just whichever single page key happens to be requested.
+    const newLearnerItemsForRequest = newLearnerItemsByPage
+      ? ((params?.pageSize ?? 25) >= newLearnerTotal
+          ? Object.keys(newLearnerItemsByPage).map(Number).sort((a, b) => a - b).flatMap((k) => newLearnerItemsByPage![k])
+          : (newLearnerItemsByPage[params?.page ?? 1] ?? []))
+      : newLearnerItems;
     const items = params?.matchStatus === 'status_change' ? statusChangeItems
-      : params?.matchStatus === 'new' ? (newLearnerItemsByPage ? (newLearnerItemsByPage[params?.page ?? 1] ?? []) : newLearnerItems)
+      : params?.matchStatus === 'new' ? newLearnerItemsForRequest
       : params?.matchStatus === 'conflict' ? conflictItems
       : [];
-    const total = params?.matchStatus === 'new' && newLearnersTotalOverride !== null ? newLearnersTotalOverride : items.length;
+    const total = params?.matchStatus === 'new' ? newLearnerTotal : items.length;
     return { data: { items, total, page: params?.page ?? 1, pageSize: params?.pageSize ?? 200 }, isLoading: false };
   },
   getGetBudSyncStatusQueryKey: () => ['bud-sync-status'],
@@ -293,6 +303,43 @@ describe('BudSyncTrialPage', () => {
           ],
         },
       },
+      expect.anything(),
+    );
+  });
+
+  it('commits items approved on an earlier page, not just the page on screen when Commit is pressed', async () => {
+    const user = userEvent.setup();
+    activateJob();
+    const page1Item = { ...newItem, id: 10, sourceLearnerReference: 'BUD-P1', approved: true };
+    const page2Item = { ...newItem, id: 11, sourceLearnerReference: 'BUD-P2', approved: true };
+    newLearnersTotalOverride = 30;
+    newLearnerItemsByPage = { 1: [page1Item], 2: [page2Item] };
+    renderWithQueryClient(<BudSyncTrialPage />);
+
+    // Commit reads activeJobId, which the component only sets from
+    // previewMutation's onSuccess -- simulate the "Check Bud for Changes"
+    // flow actually completing, same as it would in the real app.
+    await user.click(screen.getByRole('button', { name: /Check Bud for Changes/i }));
+    const previewCall = mutateSpies.preview.mock.calls[mutateSpies.preview.mock.calls.length - 1];
+    previewCall[1].onSuccess(currentJob);
+
+    await user.click(screen.getByRole('tab', { name: /new learners/i }));
+
+    // Never navigate to page 2 -- the admin approved both pages earlier in
+    // the session and is committing from page 1, same as the reported bug.
+    // Default statusChangeItem is also pre-approved, so the full set is
+    // that item plus both New Learner pages.
+    const commitButton = await screen.findByRole('button', { name: /Commit \d+ Approved Changes?/i });
+    expect(commitButton).not.toBeDisabled();
+    await user.click(commitButton);
+    await user.type(screen.getByLabelText(/approval reason/i), 'Reviewed and approved');
+    await user.click(screen.getByRole('button', { name: /Confirm Commit/i }));
+
+    expect(mutateSpies.commit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        jobId: 9,
+        data: expect.objectContaining({ itemIds: [statusChangeItem.id, 10, 11], approvalReason: 'Reviewed and approved' }),
+      }),
       expect.anything(),
     );
   });
