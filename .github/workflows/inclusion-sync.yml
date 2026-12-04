@@ -33,8 +33,20 @@ jobs:
 
       - name: Install Microsoft ODBC Driver 18 for SQL Server
         run: |
-          curl -sSL -O https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb
-          sudo dpkg -i packages-microsoft-prod.deb
+          # ubuntu-latest's own base image already ships packages-microsoft-prod
+          # pre-installed (at whatever Ubuntu version the runner currently is --
+          # 26.04 as of the runner migration, see docs/ -- not the 24.04 this
+          # step used to hardcode). Re-installing an older config package over
+          # it is a downgrade that hits an interactive "keep your currently-
+          # installed conffile?" prompt with no stdin to answer it, which is
+          # exactly what failed here. Skip the (re)install entirely when it's
+          # already present; only fetch it, for whatever Ubuntu version is
+          # actually running, when it genuinely isn't.
+          if ! dpkg -s packages-microsoft-prod >/dev/null 2>&1; then
+            curl -sSL -O "https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/packages-microsoft-prod.deb"
+            sudo DEBIAN_FRONTEND=noninteractive dpkg -i --force-confold packages-microsoft-prod.deb
+            rm packages-microsoft-prod.deb
+          fi
           sudo apt-get update
           sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc-dev
 
