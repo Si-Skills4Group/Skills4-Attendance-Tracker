@@ -1,5 +1,6 @@
 import * as React from "react";
 import {
+  useGetCurrentUser,
   useListTutors,
   useListUsers,
   useProvisionUser,
@@ -44,6 +45,8 @@ export default function UsersPage() {
     tutorId: noTutor,
   });
   const { toast } = useToast();
+  const { data: currentUser } = useGetCurrentUser();
+  const isInclusionDataOfficer = currentUser?.isInclusionDataOfficer ?? false;
   const { data: users = [], isLoading } = useListUsers({
     search: search || undefined,
     role: roleFilter !== allValue ? roleFilter : undefined,
@@ -209,7 +212,7 @@ export default function UsersPage() {
               <TableHead>Role</TableHead>
               <TableHead>Tutor</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Inclusion data access</TableHead>
+              {isInclusionDataOfficer && <TableHead>Inclusion data access</TableHead>}
               <TableHead>Entra object ID</TableHead>
               <TableHead>Last Login</TableHead>
               <TableHead>Created</TableHead>
@@ -218,9 +221,9 @@ export default function UsersPage() {
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow><TableCell colSpan={9}>Loading users...</TableCell></TableRow>
+              <TableRow><TableCell colSpan={isInclusionDataOfficer ? 9 : 8}>Loading users...</TableCell></TableRow>
             ) : users.length === 0 ? (
-              <TableRow><TableCell colSpan={9}>No users found.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={isInclusionDataOfficer ? 9 : 8}>No users found.</TableCell></TableRow>
             ) : (
               users.map((user) => (
                 <TableRow key={user.id}>
@@ -257,13 +260,15 @@ export default function UsersPage() {
                       {user.active ? "Active" : "Inactive"}
                     </Badge>
                   </TableCell>
-                  <TableCell>
-                    <Switch
-                      checked={user.canViewInclusionData ?? false}
-                      onCheckedChange={(checked) => handleInclusionAccessChange(user, checked)}
-                      aria-label="Inclusion data access"
-                    />
-                  </TableCell>
+                  {isInclusionDataOfficer && (
+                    <TableCell>
+                      <Switch
+                        checked={user.canViewInclusionData ?? false}
+                        onCheckedChange={(checked) => handleInclusionAccessChange(user, checked)}
+                        aria-label="Inclusion data access"
+                      />
+                    </TableCell>
+                  )}
                   <TableCell className="font-mono text-xs max-w-56 truncate">{user.entraObjectId || "Not mapped"}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {user.lastLoginAt ? format(new Date(user.lastLoginAt), "MMM d, yyyy HH:mm") : "Never"}

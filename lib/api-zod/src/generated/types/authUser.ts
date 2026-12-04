@@ -29,4 +29,5 @@ export interface AuthUser {
   /** @nullable */
   updatedAt?: Date | null;
   canViewInclusionData?: boolean;
+  isInclusionDataOfficer?: boolean;
 }
