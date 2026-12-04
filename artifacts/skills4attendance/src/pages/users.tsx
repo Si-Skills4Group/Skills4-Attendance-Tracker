@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetCurrentUser,
   useListTutors,
@@ -9,6 +10,7 @@ import {
   useChangeUserRole,
   useChangeInclusionAccess,
   useLinkUserTutor,
+  getListUsersQueryKey,
   type AuthUser,
   type UserRole,
 } from "@workspace/api-client-react";
@@ -45,13 +47,16 @@ export default function UsersPage() {
     tutorId: noTutor,
   });
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const { data: currentUser } = useGetCurrentUser();
   const isInclusionDataOfficer = currentUser?.isInclusionDataOfficer ?? false;
-  const { data: users = [], isLoading } = useListUsers({
+  const listUsersParams = {
     search: search || undefined,
     role: roleFilter !== allValue ? roleFilter : undefined,
     active: activeFilter !== allValue ? activeFilter === "active" : undefined,
-  });
+  };
+  const { data: users = [], isLoading } = useListUsers(listUsersParams);
+  const invalidateUsers = () => queryClient.invalidateQueries({ queryKey: getListUsersQueryKey(listUsersParams) });
   const { data: tutors = [] } = useListTutors();
   const provisionMutation = useProvisionUser();
   const activateMutation = useActivateUser();
@@ -84,6 +89,7 @@ export default function UsersPage() {
             tutorId: noTutor,
           });
           toast({ title: "User provisioned" });
+          invalidateUsers();
         },
         onError: (error) => {
           toast({
@@ -106,21 +112,27 @@ export default function UsersPage() {
 
   const handleToggleActive = (user: AuthUser) => {
     const mutation = user.active ? deactivateMutation : activateMutation;
-    mutation.mutate({ id: user.id }, { onError: onError("Could not update user") });
+    mutation.mutate({ id: user.id }, { onSuccess: invalidateUsers, onError: onError("Could not update user") });
   };
 
   const handleRoleChange = (user: AuthUser, role: UserRole) => {
-    roleMutation.mutate({ id: user.id, data: { role } }, { onError: onError("Could not change role") });
+    roleMutation.mutate(
+      { id: user.id, data: { role } },
+      { onSuccess: invalidateUsers, onError: onError("Could not change role") },
+    );
   };
 
   const handleTutorLink = (user: AuthUser, tutorId: number | null) => {
-    linkTutorMutation.mutate({ id: user.id, data: { tutorId } }, { onError: onError("Could not link tutor") });
+    linkTutorMutation.mutate(
+      { id: user.id, data: { tutorId } },
+      { onSuccess: invalidateUsers, onError: onError("Could not link tutor") },
+    );
   };
 
   const handleInclusionAccessChange = (user: AuthUser, canViewInclusionData: boolean) => {
     inclusionAccessMutation.mutate(
       { id: user.id, data: { canViewInclusionData } },
-      { onError: onError("Could not change Inclusion data access") },
+      { onSuccess: invalidateUsers, onError: onError("Could not change Inclusion data access") },
     );
   };
 
