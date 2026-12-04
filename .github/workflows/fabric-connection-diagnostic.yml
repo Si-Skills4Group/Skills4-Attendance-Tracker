@@ -1,0 +1,45 @@
+name: Fabric connection diagnostic (read only)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/fabric-connection-diagnostic.yml'
+      - 'scripts/diagnose_fabric_ci.py'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/fabric-readonly-diagnostic-20261204')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install SQL driver
+        run: |
+          if ! dpkg -s packages-microsoft-prod >/dev/null 2>&1; then
+            curl -fsSL -o packages-microsoft-prod.deb "https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/packages-microsoft-prod.deb"
+            sudo DEBIAN_FRONTEND=noninteractive dpkg -i --force-confold packages-microsoft-prod.deb
+          fi
+          sudo apt-get update
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc-dev
+      - run: pip install -r requirements-fs-sync.txt
+      - name: Azure login with existing CI identity
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Read-only identity, item and SQL connection checks
+        run: python scripts/diagnose_fabric_ci.py
