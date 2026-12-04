@@ -131,6 +131,20 @@ class TestClassification:
         assert item["proposed_english"] is True
         assert item["proposed_maths"] is False
 
+    def test_a_matched_reference_who_never_needed_fs_and_still_doesnt_is_unchanged_not_new(
+        self, db, learner_factory,
+    ):
+        # No existing requirement row AND nothing proposed -- never required,
+        # still not required, nothing to flag. This must NOT surface as
+        # 'new' just because there happens to be no existing row to compare
+        # against.
+        learner = learner_factory(learner_ref="TEST-FS-NEVER-NEEDED")
+        rows = [_subject_row("english", 1, "exempt"), _subject_row("english", 2, "exempt")]
+        item = classify_plan(db, learner["learner_ref"], rows)
+        assert item["match_status"] == "unchanged"
+        assert item["proposed_maths"] is False
+        assert item["proposed_english"] is False
+
     def test_a_matching_proposal_against_an_existing_requirement_is_unchanged(self, db, learner_factory, admin_user):
         learner = learner_factory(learner_ref="TEST-FS-SAME")
         _upsert_requirement(db, learner["id"], False, True, "recorded", None, admin_user["userId"])
@@ -218,7 +232,7 @@ class TestPreview:
         assert items["items"][0]["matchStatus"] == "new"
         assert items["items"][0]["proposedEnglish"] is True
 
-    def test_a_no_requirement_item_is_auto_approved_without_a_manual_approve_step(
+    def test_a_learner_who_never_needed_fs_does_not_surface_as_new_or_changed(
         self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
     ):
         learner = learner_factory()
@@ -231,12 +245,38 @@ class TestPreview:
         )
 
         job = run_preview(db, request_factory(admin_user), admin_user)
+        assert job["newCount"] == 0
+        assert job["unchangedCount"] == 1
         item = list_items(db, job["id"], None, 1, 25)["items"][0]
-        assert item["matchStatus"] == "new"
-        assert item["approved"] is True
-        assert item["applied"] is False
+        assert item["matchStatus"] == "unchanged"
+        assert item["approved"] is False
 
-        # No update_item() call here -- commit succeeds straight away.
+        # Not actionable -- nothing to commit for a no-op.
+        with pytest.raises(HTTPException) as exc:
+            run_commit(db, job["id"], [item["id"]], "reason", request_factory(admin_user), admin_user)
+        assert exc.value.status_code == 400
+
+    def test_a_learner_who_has_now_completed_fs_still_surfaces_as_changed_and_auto_approved(
+        self, db, admin_user, request_factory, learner_factory, bud_fs_progress_row_factory, fs_bud_sync_cleanup,
+    ):
+        # Previously required (an earlier bud_fs_sync run recorded it), now
+        # Exempt at both levels -- a genuine status change (complete) that
+        # must still surface and auto-commit, unlike the never-needed case.
+        learner = learner_factory()
+        _upsert_requirement(db, learner["id"], True, True, "recorded", None, admin_user["userId"], source="bud_fs_sync")
+        row = bud_fs_progress_row_factory(
+            learner_reference=learner["learner_ref"], subject="english", level=2, status_category="exempt",
+        )
+        bud_fs_progress_row_factory(
+            learner_reference=row["learnerReference"], functional_skill="Maths - Level 2",
+            subject="math", level=2, status_category="exempt",
+        )
+
+        job = run_preview(db, request_factory(admin_user), admin_user)
+        item = list_items(db, job["id"], None, 1, 25)["items"][0]
+        assert item["matchStatus"] == "changed"
+        assert item["approved"] is True
+
         result = run_commit(db, job["id"], [item["id"]], "auto-approved batch", request_factory(admin_user), admin_user)
         assert result["appliedCount"] == 1
 

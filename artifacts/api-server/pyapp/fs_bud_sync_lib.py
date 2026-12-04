@@ -237,7 +237,14 @@ def classify_plan(cur, learner_reference: str, rows_for_plan: list[dict]) -> dic
     shared identifier is the BUD learner reference number
     (learning_apprentice_version.learner_reference_number), which the sync
     script resolves and stores as bud_functional_skill_progress.learner_reference
-    -- same hard rule as fs_requirement_lib.py's manual-upload path."""
+    -- same hard rule as fs_requirement_lib.py's manual-upload path.
+
+    match_status 'new' is reserved for an actual new requirement (proposed
+    maths and/or english = true) with no existing row -- a learner who has
+    never needed Functional Skills and still doesn't is classified
+    'unchanged' instead, even with no existing row to compare against,
+    since there is no status change to flag (never required -> still not
+    required is a no-op, not news)."""
     base_item: dict = {
         "learner_reference": learner_reference,
         "internal_learner_id": None,
@@ -295,8 +302,16 @@ def classify_plan(cur, learner_reference: str, rows_for_plan: list[dict]) -> dic
             match_status = "unchanged"
         else:
             match_status = "changed"
-    else:
+    elif proposed_maths or proposed_english:
         match_status = "new"
+    else:
+        # No existing requirement row, and the sync doesn't think one is
+        # needed either -- there is no status to flag (never required ->
+        # still not required), so this is a no-op, not a "new" proposal.
+        # Only a genuine transition -- newly required, or previously
+        # required and now complete (handled above as 'changed') -- is
+        # ever actionable.
+        match_status = "unchanged"
 
     return {**base_item, "match_status": match_status}
 
