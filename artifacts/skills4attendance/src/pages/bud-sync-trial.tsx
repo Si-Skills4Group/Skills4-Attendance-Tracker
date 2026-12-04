@@ -168,6 +168,19 @@ export default function BudSyncTrialPage() {
     query: { enabled: activeJobId !== null, queryKey: getListBudSyncJobItemsQueryKey(activeJobId ?? 0, conflictParams) },
   });
 
+  // Commit must act on every approved New Learner, not just whatever page
+  // of that tab happens to be on screen -- fetched separately from the
+  // paginated display query above, sized to its own total so it always
+  // covers the whole set regardless of which page was last viewed when
+  // Commit is pressed.
+  const commitScopeNewLearnerParams = { matchStatus: "new" as const, page: 1, pageSize: Math.max(newLearnerItems?.total ?? 0, 1) };
+  const { data: commitScopeNewLearnerItems } = useListBudSyncJobItems(activeJobId ?? 0, commitScopeNewLearnerParams, {
+    query: {
+      enabled: activeJobId !== null && !!newLearnerItems && newLearnerItems.total > 0,
+      queryKey: getListBudSyncJobItemsQueryKey(activeJobId ?? 0, commitScopeNewLearnerParams),
+    },
+  });
+
   const linkSearchParams = { search: linkSearch, pageSize: 10 };
   const { data: linkCandidates } = useListLearners(
     linkSearchParams,
@@ -393,7 +406,11 @@ export default function BudSyncTrialPage() {
     );
   };
 
-  const allVisibleItems = [...(statusChangeItems?.items ?? []), ...(newLearnerItems?.items ?? [])];
+  // Drawn from commitScopeNewLearnerItems (sized to the New Learners tab's
+  // own total), not the paginated display query -- otherwise an item
+  // approved on a page that is no longer the one on screen when Commit is
+  // pressed would silently be left out.
+  const allVisibleItems = [...(statusChangeItems?.items ?? []), ...(commitScopeNewLearnerItems?.items ?? [])];
   const approvedItems = allVisibleItems.filter((i) => i.approved && !i.applied);
   const commitSummary = approvedItems.reduce(
     (acc, item) => {
