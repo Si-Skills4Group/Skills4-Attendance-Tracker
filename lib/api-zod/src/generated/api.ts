@@ -40,7 +40,8 @@ export const LoginResponse = zod.object({
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
   "updatedAt": zod.coerce.date().nullish(),
-  "canViewInclusionData": zod.boolean().optional()
+  "canViewInclusionData": zod.boolean().optional(),
+  "isInclusionDataOfficer": zod.boolean().optional()
 })
 
 
@@ -61,7 +62,8 @@ export const GetCurrentUserResponse = zod.object({
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
   "updatedAt": zod.coerce.date().nullish(),
-  "canViewInclusionData": zod.boolean().optional()
+  "canViewInclusionData": zod.boolean().optional(),
+  "isInclusionDataOfficer": zod.boolean().optional()
 })
 
 
@@ -4935,7 +4937,8 @@ export const ListUsersResponseItem = zod.object({
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
   "updatedAt": zod.coerce.date().nullish(),
-  "canViewInclusionData": zod.boolean().optional()
+  "canViewInclusionData": zod.boolean().optional(),
+  "isInclusionDataOfficer": zod.boolean().optional()
 })
 export const ListUsersResponse = zod.array(ListUsersResponseItem)
 
@@ -4972,7 +4975,8 @@ export const ProvisionUserResponse = zod.object({
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
   "updatedAt": zod.coerce.date().nullish(),
-  "canViewInclusionData": zod.boolean().optional()
+  "canViewInclusionData": zod.boolean().optional(),
+  "isInclusionDataOfficer": zod.boolean().optional()
 })
 
 
@@ -4994,7 +4998,8 @@ export const GetUserResponse = zod.object({
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
   "updatedAt": zod.coerce.date().nullish(),
-  "canViewInclusionData": zod.boolean().optional()
+  "canViewInclusionData": zod.boolean().optional(),
+  "isInclusionDataOfficer": zod.boolean().optional()
 })
 
 
@@ -5030,7 +5035,8 @@ export const UpdateUserResponse = zod.object({
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
   "updatedAt": zod.coerce.date().nullish(),
-  "canViewInclusionData": zod.boolean().optional()
+  "canViewInclusionData": zod.boolean().optional(),
+  "isInclusionDataOfficer": zod.boolean().optional()
 })
 
 
@@ -5052,7 +5058,8 @@ export const ActivateUserResponse = zod.object({
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
   "updatedAt": zod.coerce.date().nullish(),
-  "canViewInclusionData": zod.boolean().optional()
+  "canViewInclusionData": zod.boolean().optional(),
+  "isInclusionDataOfficer": zod.boolean().optional()
 })
 
 
@@ -5074,7 +5081,8 @@ export const DeactivateUserResponse = zod.object({
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
   "updatedAt": zod.coerce.date().nullish(),
-  "canViewInclusionData": zod.boolean().optional()
+  "canViewInclusionData": zod.boolean().optional(),
+  "isInclusionDataOfficer": zod.boolean().optional()
 })
 
 
@@ -5100,7 +5108,8 @@ export const ChangeUserRoleResponse = zod.object({
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
   "updatedAt": zod.coerce.date().nullish(),
-  "canViewInclusionData": zod.boolean().optional()
+  "canViewInclusionData": zod.boolean().optional(),
+  "isInclusionDataOfficer": zod.boolean().optional()
 })
 
 
@@ -5126,7 +5135,8 @@ export const ChangeInclusionAccessResponse = zod.object({
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
   "updatedAt": zod.coerce.date().nullish(),
-  "canViewInclusionData": zod.boolean().optional()
+  "canViewInclusionData": zod.boolean().optional(),
+  "isInclusionDataOfficer": zod.boolean().optional()
 })
 
 
@@ -5152,7 +5162,8 @@ export const LinkUserTutorResponse = zod.object({
   "lastLoginAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date().nullish(),
   "updatedAt": zod.coerce.date().nullish(),
-  "canViewInclusionData": zod.boolean().optional()
+  "canViewInclusionData": zod.boolean().optional(),
+  "isInclusionDataOfficer": zod.boolean().optional()
 })
 
 

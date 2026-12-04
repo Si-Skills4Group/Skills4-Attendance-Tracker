@@ -5136,6 +5136,7 @@ components:
         createdAt: { type: ["string", "null"], format: date-time }
         updatedAt: { type: ["string", "null"], format: date-time }
         canViewInclusionData: { type: boolean }
+        isInclusionDataOfficer: { type: boolean }
 
     UserProvisionInput:
       type: object

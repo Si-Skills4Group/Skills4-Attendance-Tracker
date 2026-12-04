@@ -1334,6 +1334,13 @@ ALTER TABLE bud_inclusion_application_barrier ALTER COLUMN barrier DROP NOT NULL
 -- admin does not automatically get access; it must be explicitly turned
 -- on for each person, same as any other named individual.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS can_view_inclusion_data boolean NOT NULL DEFAULT false;
+
+-- Who may grant/revoke can_view_inclusion_data above. Deliberately not an
+-- admin privilege: granting access to special-category data is restricted
+-- to the named Data Protection Officer, seeded onto the ADMIN_EMAIL
+-- identity in _seed_admin -- there is no in-app way to change who holds
+-- this, by design.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_inclusion_data_officer boolean NOT NULL DEFAULT false;
 """
 
 
@@ -1376,6 +1383,15 @@ def _seed_admin(conn: psycopg.Connection) -> None:
                 entra_object_id,
                 entra_tenant_id,
             ),
+        )
+        # The Inclusion data officer grant is a fixed, named-individual
+        # responsibility (the DPO), not a role -- it rides on the same
+        # ADMIN_EMAIL identity that seeds the initial platform admin,
+        # re-asserted on every bootstrap rather than being settable by
+        # any admin through the app.
+        cur.execute(
+            "UPDATE users SET is_inclusion_data_officer = true WHERE email = %s",
+            (email.lower(),),
         )
 
 

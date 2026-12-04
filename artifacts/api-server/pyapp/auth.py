@@ -52,6 +52,7 @@ def _user_public(user: dict[str, Any]) -> dict[str, Any]:
         "createdAt": user.get("createdAt"),
         "updatedAt": user.get("updatedAt"),
         "canViewInclusionData": user.get("canViewInclusionData", False),
+        "isInclusionDataOfficer": user.get("isInclusionDataOfficer", False),
     }
 
 
@@ -60,7 +61,8 @@ USER_SELECT = (
     'email, password_hash AS "passwordHash", role, active, tutor_id AS "tutorId", '
     'entra_object_id AS "entraObjectId", entra_tenant_id AS "entraTenantId", '
     'last_login_at AS "lastLoginAt", created_at AS "createdAt", updated_at AS "updatedAt", '
-    'can_view_inclusion_data AS "canViewInclusionData" FROM users'
+    'can_view_inclusion_data AS "canViewInclusionData", '
+    'is_inclusion_data_officer AS "isInclusionDataOfficer" FROM users'
 )
 
 
@@ -281,6 +283,30 @@ def require_inclusion_access(request: Request) -> dict[str, Any]:
             action="authorization_denied",
             entity_type="security",
             new_value={"requiredGrant": "canViewInclusionData", "actualGrant": bool(row and row["canViewInclusionData"])},
+        )
+        raise HTTPException(status_code=403, detail="Access denied")
+    return session
+
+
+def require_inclusion_data_officer(request: Request) -> dict[str, Any]:
+    """Gates granting/revoking can_view_inclusion_data itself. Deliberately
+    not require_admin -- any admin can change roles or deactivate users,
+    but deciding who may see special-category Inclusion data is restricted
+    to the named Data Protection Officer (seeded onto ADMIN_EMAIL in
+    bootstrap.py's _seed_admin), not every admin account."""
+    session = require_auth(request)
+    with get_cursor() as cur:
+        cur.execute(f"{USER_SELECT} WHERE id = %s", (session.get("userId"),))
+        row = cur.fetchone()
+    if not row or not row["active"] or not row["isInclusionDataOfficer"]:
+        write_audit_log(
+            request,
+            action="authorization_denied",
+            entity_type="security",
+            new_value={
+                "requiredGrant": "isInclusionDataOfficer",
+                "actualGrant": bool(row and row["isInclusionDataOfficer"]),
+            },
         )
         raise HTTPException(status_code=403, detail="Access denied")
     return session

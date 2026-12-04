@@ -4,7 +4,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ..auth import USER_SELECT, _user_public, require_admin
+from ..auth import USER_SELECT, _user_public, require_admin, require_inclusion_data_officer
 from ..audit import write_audit_log
 from ..db import get_cursor
 from ..rate_limit import check_and_record_rate_limit
@@ -329,13 +329,15 @@ def change_user_role(user_id: int, payload: UserRoleInput, request: Request, ses
 
 @router.post("/users/{user_id}/inclusion-access")
 def change_inclusion_access(
-    user_id: int, payload: InclusionAccessInput, request: Request, session: dict = Depends(require_admin)
+    user_id: int, payload: InclusionAccessInput, request: Request, session: dict = Depends(require_inclusion_data_officer)
 ):
     """A per-user grant, independent of role -- see auth.require_inclusion_access.
-    Not routed through _apply_user_updates, which is scoped to the
-    role/tutor-linking fields and their own protection rules; this grant
-    has none of those (an admin can freely grant/revoke their own access,
-    unlike the final-active-admin protections on role/active)."""
+    Granting it is itself restricted to the Data Protection Officer, not
+    every admin -- see auth.require_inclusion_data_officer. Not routed
+    through _apply_user_updates, which is scoped to the role/tutor-linking
+    fields and their own protection rules; this grant has none of those
+    (the DPO can freely grant/revoke anyone's access, including their
+    own, unlike the final-active-admin protections on role/active)."""
     with get_cursor() as cur:
         cur.execute(f"{USER_SELECT} WHERE id = %s", (user_id,))
         existing = cur.fetchone()

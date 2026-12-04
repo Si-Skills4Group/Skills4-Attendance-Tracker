@@ -59,3 +59,23 @@ def test_missing_bearer_token_is_401_not_403(client):
     # authentication layer, before require_inclusion_access's own grant
     # check ever runs.
     assert client.get("/api/inclusion/concerns").status_code == 401
+
+
+def test_plain_admin_cannot_change_inclusion_access_over_http(client, monkeypatch, admin_user, tutor_factory):
+    # Granting/revoking can_view_inclusion_data is gated by
+    # require_inclusion_data_officer, not require_admin -- a regular admin
+    # (even one who can already see Inclusion data themselves) gets 403
+    # here, same as the GET routes above.
+    tutor = tutor_factory()
+    _as(monkeypatch, admin_user["userId"], role="admin")
+    response = client.post(f"/api/users/{tutor['userId']}/inclusion-access", json={"canViewInclusionData": True})
+    assert response.status_code == 403
+
+
+def test_dpo_can_change_inclusion_access_over_http(client, monkeypatch, db, admin_user, tutor_factory):
+    tutor = tutor_factory()
+    db.execute("UPDATE users SET is_inclusion_data_officer = true WHERE id = %s", (admin_user["userId"],))
+    _as(monkeypatch, admin_user["userId"], role="admin")
+    response = client.post(f"/api/users/{tutor['userId']}/inclusion-access", json={"canViewInclusionData": True})
+    assert response.status_code == 200
+    assert response.json()["canViewInclusionData"] is True

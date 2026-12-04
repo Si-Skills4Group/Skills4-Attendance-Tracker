@@ -105,6 +105,7 @@ export interface AuthUser {
   /** @nullable */
   updatedAt?: string | null;
   canViewInclusionData?: boolean;
+  isInclusionDataOfficer?: boolean;
 }
 
 export interface UserProvisionInput {
