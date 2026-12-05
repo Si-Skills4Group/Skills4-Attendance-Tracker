@@ -47,13 +47,31 @@ def find_backfill_candidates(cur) -> list[dict]:
     Performance: one bulk pre-load (build_bulk_lookups) instead of a
     per-row query, same as allocation_reconciliation_lib's own full-table
     classification pass -- see that module's docstring for the measured
-    cost on real production row counts."""
+    cost on real production row counts.
+
+    Same-learner collision guard: classify_row's own "don't guess which Bud
+    row is authoritative" protection (ambiguous_learner_references) only
+    catches a learner_reference that appears on more than one current Bud
+    row. It does NOT catch a learner whose two *different* Bud
+    learner_reference values (e.g. a completed old enrolment and an
+    in-progress new one, both real, both current) both resolve to the same
+    internal learner -- one via a direct learner_ref match, the other via
+    the uln fallback -- because each is classified independently against
+    this function's one shared, never-updated already_linked_learner_ids
+    snapshot. Confirmed in production: this silently linked several
+    learners to their stale, superseded enrolment instead of their real
+    current one, purely because of which row Postgres (no ORDER BY) happened
+    to return last. Every bud_row is still classified independently below,
+    but candidates are only kept for a learner who resolved to exactly one
+    distinct Bud learning plan across the whole pass -- a learner who
+    resolves to more than one is excluded entirely (same as any other
+    conflict: left for manual review), never guessed by write order."""
     bud_rows = _fetch_bud_rows(cur)
     ambiguous_learner_references = _get_ambiguous_learner_references(cur)
     lookups = build_bulk_lookups(cur)
     already_linked_learner_ids = set(lookups["linksByLearnerId"].keys())
 
-    candidates: list[dict] = []
+    resolutions: dict[int, list[dict]] = {}
     for bud_row in bud_rows:
         item = classify_row(cur, bud_row, None, ambiguous_learner_references, lookups)
         learner_id = item["internal_learner_id"]
@@ -64,7 +82,7 @@ def find_backfill_candidates(cur) -> list[dict]:
         ):
             continue
         learner = lookups["learnersById"].get(learner_id)
-        candidates.append({
+        resolutions.setdefault(learner_id, []).append({
             "internalLearnerId": learner_id,
             "learnerRef": learner["learnerRef"] if learner else None,
             "firstName": learner["firstName"] if learner else None,
@@ -73,6 +91,12 @@ def find_backfill_candidates(cur) -> list[dict]:
             "currentStatusDesc": bud_row.get("statusDesc"),
             "_budRow": bud_row,
         })
+
+    candidates: list[dict] = []
+    for learner_id, matches in resolutions.items():
+        distinct_plan_ids = {m["budLearningPlanId"] for m in matches}
+        if len(distinct_plan_ids) == 1:
+            candidates.append(matches[0])
     return candidates
 
 
