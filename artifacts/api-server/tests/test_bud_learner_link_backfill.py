@@ -61,6 +61,29 @@ class TestFindBackfillCandidates:
         candidates = find_backfill_candidates(db)
         assert not any(c["internalLearnerId"] == learner["id"] for c in candidates)
 
+    def test_a_learner_matched_via_two_different_references_sharing_a_uln_is_never_a_candidate(
+        self, db, learner_factory, bud_row_factory,
+    ):
+        """Real production bug (confirmed 2026-12-05): a learner can have an
+        old, completed Bud enrolment and a new, in-progress one under TWO
+        DIFFERENT learner_reference values that share the same uln -- the
+        old one never overlaps learner_ref (so it's invisible to the
+        ambiguous-learner-reference guard above), but both independently
+        resolve to the same internal learner, one via a direct learner_ref
+        match and the other via the uln fallback. Guessing via write order
+        previously linked several real learners to their stale, superseded
+        enrolment instead of their current one. Must be excluded entirely,
+        like any other conflict -- never silently picked by whichever row
+        happens to be classified last."""
+        learner = learner_factory(learner_ref="REF-BACKFILL-NEW", uln="ULN-SHARED-1", status="active")
+        bud_row_factory(learner_reference="REF-BACKFILL-OLD", unique_learner_number="ULN-SHARED-1",
+                         status_desc="Completed", programme_name="Old Completed Programme")
+        bud_row_factory(learner_reference="REF-BACKFILL-NEW", unique_learner_number="ULN-SHARED-1",
+                         status_desc="In Progress", programme_name="New Current Programme")
+
+        candidates = find_backfill_candidates(db)
+        assert not any(c["internalLearnerId"] == learner["id"] for c in candidates)
+
 
 class TestBackfillLearnerLinks:
     def test_creates_a_link_without_touching_the_learner_record(
