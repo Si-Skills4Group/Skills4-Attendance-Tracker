@@ -49,6 +49,7 @@ from .routers import (
     fs_bud_sync,
     tutor_identity,
     bud_missing_source,
+    bud_learner_link_backfill,
     inclusion,
 )
 
@@ -180,6 +181,7 @@ for router in (
     fs_bud_sync.router,
     tutor_identity.router,
     bud_missing_source.router,
+    bud_learner_link_backfill.router,
     inclusion.router,
 ):
     app.include_router(router, prefix="/api")

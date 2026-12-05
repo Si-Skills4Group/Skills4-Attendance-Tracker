@@ -5483,6 +5483,52 @@ export const RefreshBudMissingSourceResponse = zod.object({
 })
 
 
+/**
+ * Admin only, READ-ONLY: how many currently, unambiguously matched learners have no bud_learner_link row yet (so status-change detection can never fire for them -- see bud_learner_link_backfill_lib.py), recomputed fresh against the current Bud source on every call, plus a sample and the stored status of the last POST /run. Never triggers the backfill itself.
+ */
+export const GetBudLearnerLinkBackfillStatusResponse = zod.object({
+  "eligibleCount": zod.number().describe('Currently, unambiguously matched learners with no bud_learner_link row -- recomputed fresh on every call, not stored.'),
+  "sample": zod.array(zod.object({
+  "internalLearnerId": zod.number(),
+  "learnerRef": zod.string().nullable(),
+  "firstName": zod.string().nullable(),
+  "lastName": zod.string().nullable(),
+  "budLearningPlanId": zod.string(),
+  "currentStatusDesc": zod.string().nullable()
+})).describe('Up to the first 20 eligible learners, for a sanity check before running the backfill.'),
+  "status": zod.object({
+  "lastAttemptedAt": zod.coerce.date().nullable(),
+  "lastTriggeredBy": zod.number().nullable(),
+  "lastSucceededAt": zod.coerce.date().nullable(),
+  "lastCreatedCount": zod.number().nullable(),
+  "lastError": zod.string().nullable().describe('Set only when the LAST attempt failed; cleared on the next success. Never affects lastSucceededAt\/lastCreatedCount, which always reflect the last successful run.')
+})
+})
+
+
+/**
+ * Admin only: creates a bud_learner_link row -- seeded from the Bud row already resolved for each learner, never touching the learners table itself -- for every currently, unambiguously matched learner missing one. Returns the refreshed preview (same shape as GET /status) so the eligible count reflects the result immediately. Safe to re-run: already-linked learners are always excluded.
+ */
+export const RunBudLearnerLinkBackfillResponse = zod.object({
+  "eligibleCount": zod.number().describe('Currently, unambiguously matched learners with no bud_learner_link row -- recomputed fresh on every call, not stored.'),
+  "sample": zod.array(zod.object({
+  "internalLearnerId": zod.number(),
+  "learnerRef": zod.string().nullable(),
+  "firstName": zod.string().nullable(),
+  "lastName": zod.string().nullable(),
+  "budLearningPlanId": zod.string(),
+  "currentStatusDesc": zod.string().nullable()
+})).describe('Up to the first 20 eligible learners, for a sanity check before running the backfill.'),
+  "status": zod.object({
+  "lastAttemptedAt": zod.coerce.date().nullable(),
+  "lastTriggeredBy": zod.number().nullable(),
+  "lastSucceededAt": zod.coerce.date().nullable(),
+  "lastCreatedCount": zod.number().nullable(),
+  "lastError": zod.string().nullable().describe('Set only when the LAST attempt failed; cleared on the next success. Never affects lastSucceededAt\/lastCreatedCount, which always reflect the last successful run.')
+})
+})
+
+
 export const GetBudSyncStatusResponse = zod.object({
   "sourceMaxSyncedAt": zod.coerce.date().nullable(),
   "sourceRowCount": zod.number(),

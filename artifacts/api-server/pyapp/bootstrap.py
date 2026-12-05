@@ -818,6 +818,33 @@ CREATE TABLE IF NOT EXISTS bud_missing_source_refresh_status (
 );
 INSERT INTO bud_missing_source_refresh_status (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
+-- A matched learner only ever gets status-change detection
+-- (classify_status_transition, bud_status_mapping.py) once a
+-- bud_learner_link row exists for them -- that row's accepted_values is the
+-- "last accepted" baseline a new status_desc is diffed against. A link is
+-- normally only created when an Administrator approves+commits that
+-- learner's FIRST existing_update/unchanged item -- but existing_update has
+-- no review UI anywhere in this app (confirmed: bud-sync-trial.tsx has no
+-- tab for it), so in practice this has silently never happened for the vast
+-- majority of already-matched learners (confirmed against production: 2,444
+-- of 3,481 non-withdrawn learners have no link row at all). This single-row
+-- status table backs an admin-only, explicitly-triggered backfill
+-- (bud_learner_link_backfill_lib.py) that seeds a link -- and ONLY a link,
+-- never touching learners' own field values -- for every currently,
+-- unambiguously matched learner missing one, unblocking status detection
+-- from that point forward. Same "GET is read-only, POST does the write"
+-- split as bud_missing_source_refresh_status above.
+CREATE TABLE IF NOT EXISTS bud_learner_link_backfill_status (
+  id integer PRIMARY KEY DEFAULT 1,
+  last_attempted_at timestamptz,
+  last_triggered_by integer,
+  last_succeeded_at timestamptz,
+  last_created_count integer,
+  last_error text,
+  CHECK (id = 1)
+);
+INSERT INTO bud_learner_link_backfill_status (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
 -- Stage 2 verification pass, item 2: a monotonic generation counter closes
 -- the "stale tutor mapping" gap a plain updated_at/ownership check cannot --
 -- see run_preview/run_commit (bud_sync_lib.py) and

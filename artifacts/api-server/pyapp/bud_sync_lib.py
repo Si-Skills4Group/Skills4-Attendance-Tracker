@@ -1524,7 +1524,7 @@ def _build_accepted_values(bud_row: dict) -> dict:
     return values
 
 
-def _upsert_learner_link(cur, learner_id: int, bud_row: dict, job_id: int) -> None:
+def _upsert_learner_link(cur, learner_id: int, bud_row: dict, job_id: int | None) -> None:
     cur.execute(
         """
         INSERT INTO bud_learner_link
