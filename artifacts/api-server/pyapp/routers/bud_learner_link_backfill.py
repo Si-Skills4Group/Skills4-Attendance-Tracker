@@ -5,7 +5,7 @@ triggers the backfill, only POST /run does."""
 from fastapi import APIRouter, Depends, Request
 
 from ..auth import require_admin
-from ..bud_learner_link_backfill_lib import backfill_learner_links, get_backfill_preview
+from ..bud_learner_link_backfill_lib import backfill_learner_links, find_status_drift, get_backfill_preview
 from ..db import get_cursor
 
 router = APIRouter(tags=["bud-learner-link-backfill"])
@@ -30,3 +30,14 @@ def post_bud_learner_link_backfill_run(request: Request, session: dict = Depends
     with get_cursor() as cur:
         backfill_learner_links(cur, request, session)
         return get_backfill_preview(cur)
+
+
+@router.get("/bud-learner-link-backfill/status-drift")
+def get_bud_learner_link_status_drift(_session: dict = Depends(require_admin)):
+    """One-off, read-only diagnostic: learners whose bud_learner_link
+    accepted baseline implies a different learners.status than they
+    currently hold -- see find_status_drift's own docstring for why this
+    can only ever surface pre-existing drift uncovered by a backfill, never
+    grow under normal operation."""
+    with get_cursor() as cur:
+        return {"items": find_status_drift(cur)}

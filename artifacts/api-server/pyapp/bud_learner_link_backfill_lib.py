@@ -29,6 +29,7 @@ from fastapi import Request
 
 from .allocation_reconciliation_lib import _CLEAN_MATCH_STATUSES
 from .audit import write_audit_log
+from .bud_status_mapping import BUD_STATUS_TO_LEARNER_STATUS
 from .bud_sync_lib import (
     _fetch_bud_rows,
     _get_ambiguous_learner_references,
@@ -144,3 +145,38 @@ def backfill_learner_links(cur, request: Request, session: dict) -> dict:
         cur=cur,
     )
     return {"createdCount": created_count}
+
+
+def find_status_drift(cur) -> list[dict]:
+    """One-off diagnostic, read-only: every learner whose bud_learner_link
+    accepted baseline -- mapped through the same BUD_STATUS_TO_LEARNER_STATUS
+    table classify_status_transition itself uses -- implies a different
+    learners.status than the one they currently hold.
+
+    This can only ever arise for a link whose accepted baseline was seeded
+    from a Bud status that had ALREADY changed before the link existed --
+    i.e. a learner backfilled by backfill_learner_links above, whose
+    now-accepted statusDesc is their CURRENT Bud status, not whatever it
+    was when they last genuinely matched their Attendance record. Normal
+    status-change handling (bud_sync_lib.py's run_commit, via
+    _apply_existing_learner_update) always updates learners.status and the
+    accepted baseline together, in the same commit -- so this never grows
+    under ordinary day-to-day sync operation; it only ever reports
+    pre-existing drift uncovered by a backfill, as of whenever this runs."""
+    cur.execute(
+        """
+        SELECT l.id AS "internalLearnerId", l.learner_ref AS "learnerRef", l.first_name AS "firstName",
+               l.last_name AS "lastName", l.status AS "currentStatus",
+               bl.accepted_values ->> 'statusDesc' AS "acceptedBudStatusDesc",
+               bl.bud_learning_plan_id AS "budLearningPlanId"
+        FROM bud_learner_link bl
+        JOIN learners l ON l.id = bl.internal_learner_id AND l.deleted_at IS NULL
+        """
+    )
+    rows = cur.fetchall()
+    drift = []
+    for row in rows:
+        implied_status = BUD_STATUS_TO_LEARNER_STATUS.get(row["acceptedBudStatusDesc"])
+        if implied_status and implied_status != row["currentStatus"]:
+            drift.append({**row, "budImpliedStatus": implied_status})
+    return drift

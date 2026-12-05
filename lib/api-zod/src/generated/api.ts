@@ -5529,6 +5529,23 @@ export const RunBudLearnerLinkBackfillResponse = zod.object({
 })
 
 
+/**
+ * Admin only, READ-ONLY, one-off diagnostic: learners whose bud_learner_link accepted baseline implies a different learners.status than they currently hold -- this can only arise for a learner whose link was created by POST /bud-learner-link-backfill/run from an already-drifted Bud status, which is now accepted as the baseline and so will never be flagged by ordinary sync. Never writes anything, and never grows under normal day-to-day operation.
+ */
+export const GetBudLearnerLinkStatusDriftResponse = zod.object({
+  "items": zod.array(zod.object({
+  "internalLearnerId": zod.number(),
+  "learnerRef": zod.string().nullable(),
+  "firstName": zod.string().nullable(),
+  "lastName": zod.string().nullable(),
+  "currentStatus": zod.enum(['active', 'paused', 'withdrawn', 'completed']),
+  "acceptedBudStatusDesc": zod.string().nullable(),
+  "budLearningPlanId": zod.string(),
+  "budImpliedStatus": zod.enum(['active', 'paused', 'withdrawn', 'completed']).describe('What learners.status would be if acceptedBudStatusDesc were applied now -- always different from currentStatus.')
+}))
+})
+
+
 export const GetBudSyncStatusResponse = zod.object({
   "sourceMaxSyncedAt": zod.coerce.date().nullable(),
   "sourceRowCount": zod.number(),

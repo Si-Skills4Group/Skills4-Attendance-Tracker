@@ -1,18 +1,22 @@
 import * as React from "react";
+import { Link } from "wouter";
 import {
   useGetCurrentUser,
   useGetBudLearnerLinkBackfillStatus,
   getGetBudLearnerLinkBackfillStatusQueryKey,
   useRunBudLearnerLinkBackfill,
+  useGetBudLearnerLinkStatusDrift,
+  getGetBudLearnerLinkStatusDriftQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { getErrorMessage } from "@/lib/errors";
-import { Loader2, Link2, AlertTriangle, Info } from "lucide-react";
+import { Loader2, Link2, AlertTriangle, Info, ShieldAlert } from "lucide-react";
 import { format } from "date-fns";
 
 export default function BudLearnerLinkBackfillPage() {
@@ -24,6 +28,10 @@ export default function BudLearnerLinkBackfillPage() {
   const queryKey = getGetBudLearnerLinkBackfillStatusQueryKey();
   const { data, isLoading, isError } = useGetBudLearnerLinkBackfillStatus({
     query: { enabled: isAdmin, queryKey },
+  });
+
+  const { data: driftData, isLoading: isDriftLoading } = useGetBudLearnerLinkStatusDrift({
+    query: { enabled: isAdmin, queryKey: getGetBudLearnerLinkStatusDriftQueryKey() },
   });
 
   const runMutation = useRunBudLearnerLinkBackfill({
@@ -49,6 +57,9 @@ export default function BudLearnerLinkBackfillPage() {
   }
 
   const status = data?.status;
+  const driftItems = [...(driftData?.items ?? [])].sort(
+    (a, b) => a.currentStatus.localeCompare(b.currentStatus) || a.budImpliedStatus.localeCompare(b.budImpliedStatus),
+  );
 
   return (
     <div className="p-6 md:p-8 max-w-7xl mx-auto w-full">
@@ -143,6 +154,51 @@ export default function BudLearnerLinkBackfillPage() {
           )}
         </CardContent>
       </Card>
+
+      {!isDriftLoading && driftItems.length > 0 && (
+        <Card className="shadow-sm mt-6 border-amber-300 dark:border-amber-800">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-500" />
+              Learners needing manual status review ({driftItems.length})
+            </CardTitle>
+            <CardDescription>
+              One-off report: these learners were linked by the backfill above using their Bud status at the time
+              the backfill ran, which had already changed since this app last recorded their status -- so the
+              change happened during the detection gap the backfill fixed, and will never be caught automatically.
+              Each needs a manual, one-off look to decide whether their status here should be corrected.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Learner</TableHead>
+                  <TableHead>Learner ref</TableHead>
+                  <TableHead>Current status here</TableHead>
+                  <TableHead>Bud now implies</TableHead>
+                  <TableHead>Bud plan id</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {driftItems.map((d) => (
+                  <TableRow key={d.internalLearnerId}>
+                    <TableCell className="font-medium">
+                      <Link href={`/learners/${d.internalLearnerId}`} className="text-primary hover:underline">
+                        {d.firstName || d.lastName ? `${d.firstName ?? ""} ${d.lastName ?? ""}`.trim() : `Learner #${d.internalLearnerId}`}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{d.learnerRef ?? "—"}</TableCell>
+                    <TableCell><Badge variant="outline">{d.currentStatus}</Badge></TableCell>
+                    <TableCell><Badge variant="outline" className="border-amber-400 text-amber-700 dark:text-amber-400">{d.budImpliedStatus}</Badge></TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{d.budLearningPlanId}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

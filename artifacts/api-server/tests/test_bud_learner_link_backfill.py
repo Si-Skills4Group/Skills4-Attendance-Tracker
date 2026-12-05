@@ -11,6 +11,7 @@ import json
 from pyapp.bud_learner_link_backfill_lib import (
     backfill_learner_links,
     find_backfill_candidates,
+    find_status_drift,
     get_backfill_status,
 )
 from pyapp.bud_sync_lib import classify_row
@@ -192,6 +193,59 @@ class TestBackfillLearnerLinks:
         assert status_after["lastAttemptedAt"] >= status_before["lastAttemptedAt"]
 
 
+class TestFindStatusDrift:
+    def _insert_link(self, db, learner_id, plan_id, accepted_bud_status_desc):
+        db.execute(
+            """
+            INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id, accepted_synced_at, accepted_values)
+            VALUES (%s, %s, now(), %s)
+            """,
+            (learner_id, plan_id, json.dumps({"statusDesc": accepted_bud_status_desc, "firstName": "Test"})),
+        )
+
+    def test_detects_drift_when_accepted_status_implies_a_different_learner_status(
+        self, db, learner_factory,
+    ):
+        learner = learner_factory(learner_ref="REF-DRIFT-1", status="active")
+        self._insert_link(db, learner["id"], "PLAN-DRIFT-1", "On Break")
+
+        drift = find_status_drift(db)
+        entry = next(d for d in drift if d["internalLearnerId"] == learner["id"])
+        assert entry["currentStatus"] == "active"
+        assert entry["acceptedBudStatusDesc"] == "On Break"
+        assert entry["budImpliedStatus"] == "paused"
+
+    def test_no_drift_when_accepted_status_matches_current_status(self, db, learner_factory):
+        learner = learner_factory(learner_ref="REF-DRIFT-2", status="active")
+        self._insert_link(db, learner["id"], "PLAN-DRIFT-2", "In Progress")
+
+        drift = find_status_drift(db)
+        assert not any(d["internalLearnerId"] == learner["id"] for d in drift)
+
+    def test_an_unrecognised_accepted_status_is_never_flagged_as_drift(self, db, learner_factory):
+        learner = learner_factory(learner_ref="REF-DRIFT-3", status="active")
+        self._insert_link(db, learner["id"], "PLAN-DRIFT-3", "Some New Bud Status")
+
+        drift = find_status_drift(db)
+        assert not any(d["internalLearnerId"] == learner["id"] for d in drift)
+
+    def test_drift_surfaces_after_a_real_backfill_run(
+        self, db, learner_factory, bud_row_factory, admin_user, request_factory,
+    ):
+        """The actual scenario this diagnostic exists for: a learner's Bud
+        status had already moved on before the backfill ever ran, so the
+        backfill accepts it as the baseline -- this is how that gets
+        surfaced for manual review instead of silently disappearing."""
+        learner = learner_factory(learner_ref="REF-DRIFT-4", status="active")
+        bud_row_factory(learner_reference="REF-DRIFT-4", status_desc="Withdrawn")
+
+        backfill_learner_links(db, request_factory(admin_user), admin_user)
+
+        drift = find_status_drift(db)
+        entry = next(d for d in drift if d["internalLearnerId"] == learner["id"])
+        assert entry["budImpliedStatus"] == "withdrawn"
+
+
 class TestGetRouteIsReadOnly:
     def test_get_route_performs_no_writes(self, db, learner_factory, bud_row_factory, admin_user):
         from pyapp.routers.bud_learner_link_backfill import get_bud_learner_link_backfill_status
@@ -204,6 +258,28 @@ class TestGetRouteIsReadOnly:
 
         result = get_bud_learner_link_backfill_status(_session=admin_user)
         assert result["eligibleCount"] >= 1
+
+        db.execute("SELECT count(*) AS n FROM bud_learner_link")
+        after = db.fetchone()["n"]
+        assert after == before, "GET must never write to bud_learner_link"
+
+    def test_status_drift_get_route_performs_no_writes(self, db, learner_factory, admin_user):
+        from pyapp.routers.bud_learner_link_backfill import get_bud_learner_link_status_drift
+
+        learner = learner_factory(learner_ref="REF-DRIFT-GET-NO-WRITES", status="active")
+        db.execute(
+            """
+            INSERT INTO bud_learner_link (internal_learner_id, bud_learning_plan_id, accepted_synced_at, accepted_values)
+            VALUES (%s, %s, now(), %s)
+            """,
+            (learner["id"], "PLAN-DRIFT-GET-NO-WRITES", json.dumps({"statusDesc": "Completed"})),
+        )
+
+        db.execute("SELECT count(*) AS n FROM bud_learner_link")
+        before = db.fetchone()["n"]
+
+        result = get_bud_learner_link_status_drift(_session=admin_user)
+        assert any(d["internalLearnerId"] == learner["id"] for d in result["items"])
 
         db.execute("SELECT count(*) AS n FROM bud_learner_link")
         after = db.fetchone()["n"]
