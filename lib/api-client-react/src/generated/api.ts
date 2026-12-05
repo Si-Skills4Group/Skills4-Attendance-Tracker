@@ -56,6 +56,7 @@ import type {
   AuditLogEntry,
   AuditLogListResponse,
   AuthUser,
+  BudLearnerLinkBackfillPreview,
   BudMissingSourceExceptionList,
   BudMissingSourceRefreshStatus,
   BudSyncBaseline,
@@ -10950,6 +10951,148 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getRefreshBudMissingSourceMutationOptions(options));
+    }
+
+export const getGetBudLearnerLinkBackfillStatusUrl = () => {
+
+
+
+
+  return `/api/bud-learner-link-backfill/status`
+}
+
+/**
+ * Admin only, READ-ONLY: how many currently, unambiguously matched learners have no bud_learner_link row yet (so status-change detection can never fire for them -- see bud_learner_link_backfill_lib.py), recomputed fresh against the current Bud source on every call, plus a sample and the stored status of the last POST /run. Never triggers the backfill itself.
+ */
+export const getBudLearnerLinkBackfillStatus = async ( options?: RequestInit): Promise<BudLearnerLinkBackfillPreview> => {
+
+  return customFetch<BudLearnerLinkBackfillPreview>(getGetBudLearnerLinkBackfillStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBudLearnerLinkBackfillStatusQueryKey = () => {
+    return [
+    `/api/bud-learner-link-backfill/status`
+    ] as const;
+    }
+
+
+export const getGetBudLearnerLinkBackfillStatusQueryOptions = <TData = Awaited<ReturnType<typeof getBudLearnerLinkBackfillStatus>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBudLearnerLinkBackfillStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBudLearnerLinkBackfillStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBudLearnerLinkBackfillStatus>>> = ({ signal }) => getBudLearnerLinkBackfillStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBudLearnerLinkBackfillStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBudLearnerLinkBackfillStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getBudLearnerLinkBackfillStatus>>>
+export type GetBudLearnerLinkBackfillStatusQueryError = ErrorType<ErrorResponse>
+
+
+
+export function useGetBudLearnerLinkBackfillStatus<TData = Awaited<ReturnType<typeof getBudLearnerLinkBackfillStatus>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBudLearnerLinkBackfillStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBudLearnerLinkBackfillStatusQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRunBudLearnerLinkBackfillUrl = () => {
+
+
+
+
+  return `/api/bud-learner-link-backfill/run`
+}
+
+/**
+ * Admin only: creates a bud_learner_link row -- seeded from the Bud row already resolved for each learner, never touching the learners table itself -- for every currently, unambiguously matched learner missing one. Returns the refreshed preview (same shape as GET /status) so the eligible count reflects the result immediately. Safe to re-run: already-linked learners are always excluded.
+ */
+export const runBudLearnerLinkBackfill = async ( options?: RequestInit): Promise<BudLearnerLinkBackfillPreview> => {
+
+  return customFetch<BudLearnerLinkBackfillPreview>(getRunBudLearnerLinkBackfillUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRunBudLearnerLinkBackfillMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runBudLearnerLinkBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runBudLearnerLinkBackfill>>, TError,void, TContext> => {
+
+const mutationKey = ['runBudLearnerLinkBackfill'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runBudLearnerLinkBackfill>>, void> = () => {
+
+
+          return  runBudLearnerLinkBackfill(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunBudLearnerLinkBackfillMutationResult = NonNullable<Awaited<ReturnType<typeof runBudLearnerLinkBackfill>>>
+
+    export type RunBudLearnerLinkBackfillMutationError = ErrorType<ErrorResponse>
+
+    export const useRunBudLearnerLinkBackfill = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runBudLearnerLinkBackfill>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runBudLearnerLinkBackfill>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunBudLearnerLinkBackfillMutationOptions(options));
     }
 
 export const getGetBudSyncStatusUrl = () => {

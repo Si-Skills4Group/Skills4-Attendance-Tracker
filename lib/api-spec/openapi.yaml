@@ -3915,6 +3915,51 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /bud-learner-link-backfill/status:
+    get:
+      operationId: getBudLearnerLinkBackfillStatus
+      tags: [bud-learner-link-backfill]
+      description: >-
+        Admin only, READ-ONLY: how many currently, unambiguously matched
+        learners have no bud_learner_link row yet (so status-change
+        detection can never fire for them -- see
+        bud_learner_link_backfill_lib.py), recomputed fresh against the
+        current Bud source on every call, plus a sample and the stored
+        status of the last POST /run. Never triggers the backfill itself.
+      responses:
+        "200":
+          description: Backfill candidate preview and last-run status (admin only)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudLearnerLinkBackfillPreview" }
+        "403":
+          description: Administrator access required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /bud-learner-link-backfill/run:
+    post:
+      operationId: runBudLearnerLinkBackfill
+      tags: [bud-learner-link-backfill]
+      description: >-
+        Admin only: creates a bud_learner_link row -- seeded from the Bud
+        row already resolved for each learner, never touching the
+        learners table itself -- for every currently, unambiguously
+        matched learner missing one. Returns the refreshed preview (same
+        shape as GET /status) so the eligible count reflects the result
+        immediately. Safe to re-run: already-linked learners are always
+        excluded.
+      responses:
+        "200":
+          description: Updated backfill preview (admin only)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudLearnerLinkBackfillPreview" }
+        "403":
+          description: Administrator access required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /bud-sync/status:
     get:
       operationId: getBudSyncStatus
@@ -7216,6 +7261,42 @@ components:
           items: { $ref: "#/components/schemas/BudMissingSourceException" }
         sourceInfo: { $ref: "#/components/schemas/AllocationReconciliationSourceInfo" }
         refreshStatus: { $ref: "#/components/schemas/BudMissingSourceRefreshStatus" }
+
+    BudLearnerLinkBackfillCandidate:
+      type: object
+      required: [internalLearnerId, learnerRef, firstName, lastName, budLearningPlanId, currentStatusDesc]
+      properties:
+        internalLearnerId: { type: integer }
+        learnerRef: { type: ["string", "null"] }
+        firstName: { type: ["string", "null"] }
+        lastName: { type: ["string", "null"] }
+        budLearningPlanId: { type: string }
+        currentStatusDesc: { type: ["string", "null"] }
+
+    BudLearnerLinkBackfillRunStatus:
+      type: object
+      required: [lastAttemptedAt, lastTriggeredBy, lastSucceededAt, lastCreatedCount, lastError]
+      properties:
+        lastAttemptedAt: { type: ["string", "null"], format: date-time }
+        lastTriggeredBy: { type: ["integer", "null"] }
+        lastSucceededAt: { type: ["string", "null"], format: date-time }
+        lastCreatedCount: { type: ["integer", "null"] }
+        lastError:
+          type: ["string", "null"]
+          description: Set only when the LAST attempt failed; cleared on the next success. Never affects lastSucceededAt/lastCreatedCount, which always reflect the last successful run.
+
+    BudLearnerLinkBackfillPreview:
+      type: object
+      required: [eligibleCount, sample, status]
+      properties:
+        eligibleCount:
+          type: integer
+          description: Currently, unambiguously matched learners with no bud_learner_link row -- recomputed fresh on every call, not stored.
+        sample:
+          type: array
+          description: Up to the first 20 eligible learners, for a sanity check before running the backfill.
+          items: { $ref: "#/components/schemas/BudLearnerLinkBackfillCandidate" }
+        status: { $ref: "#/components/schemas/BudLearnerLinkBackfillRunStatus" }
 
     OrganisationReportResponse:
       type: object

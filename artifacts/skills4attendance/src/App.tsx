@@ -48,6 +48,7 @@ const AptemSyncTrialPage = React.lazy(() => import("@/pages/aptem-sync-trial"));
 const AllocationReconciliationPage = React.lazy(() => import("@/pages/allocation-reconciliation"));
 const TutorIdentityPage = React.lazy(() => import("@/pages/tutor-identity"));
 const BudMissingSourcePage = React.lazy(() => import("@/pages/bud-missing-source"));
+const BudLearnerLinkBackfillPage = React.lazy(() => import("@/pages/bud-learner-link-backfill"));
 const FsRequirementImportPage = React.lazy(() => import("@/pages/functional-skills-requirements/import"));
 const FsRequirementAllocationPage = React.lazy(() => import("@/pages/functional-skills-requirements/allocation"));
 const FsBudSyncTrialPage = React.lazy(() => import("@/pages/fs-bud-sync-trial"));
@@ -105,6 +106,7 @@ function ProtectedRouter() {
           <Route path="/allocation-reconciliation">{() => <RequireAdmin><AllocationReconciliationPage /></RequireAdmin>}</Route>
           <Route path="/tutor-identity">{() => <RequireAdmin><TutorIdentityPage /></RequireAdmin>}</Route>
           <Route path="/bud-missing-source">{() => <RequireAdmin><BudMissingSourcePage /></RequireAdmin>}</Route>
+          <Route path="/bud-learner-link-backfill">{() => <RequireAdmin><BudLearnerLinkBackfillPage /></RequireAdmin>}</Route>
           <Route path="/functional-skills-requirements/import">{() => <RequireAdmin><FsRequirementImportPage /></RequireAdmin>}</Route>
           <Route path="/functional-skills-requirements/allocation">{() => <RequireAdmin><FsRequirementAllocationPage /></RequireAdmin>}</Route>
           <Route path="/fs-bud-sync-trial">{() => <RequireAdmin><FsBudSyncTrialPage /></RequireAdmin>}</Route>

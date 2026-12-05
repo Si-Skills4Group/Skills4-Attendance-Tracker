@@ -2,7 +2,7 @@ import * as React from "react";
 import { Link } from "wouter";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { ClipboardList, History, UserRoundSearch, SearchX, type LucideIcon } from "lucide-react";
+import { ClipboardList, History, UserRoundSearch, SearchX, Link2, type LucideIcon } from "lucide-react";
 
 const ADMIN_TOOLS: { name: string; href: string; icon: LucideIcon; description: string }[] = [
   {
@@ -28,6 +28,12 @@ const ADMIN_TOOLS: { name: string; href: string; icon: LucideIcon; description: 
     href: "/bud-missing-source",
     icon: SearchX,
     description: "Investigate records Bud no longer reports that Attendance still tracks.",
+  },
+  {
+    name: "Bud Learner Link Backfill",
+    href: "/bud-learner-link-backfill",
+    icon: Link2,
+    description: "Seed the missing Bud acceptance baseline that unblocks status-change detection for matched learners.",
   },
 ];
 

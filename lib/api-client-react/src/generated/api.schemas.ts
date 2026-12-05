@@ -1880,6 +1880,43 @@ export interface BudMissingSourceExceptionList {
   refreshStatus: BudMissingSourceRefreshStatus;
 }
 
+export interface BudLearnerLinkBackfillCandidate {
+  internalLearnerId: number;
+  /** @nullable */
+  learnerRef: string | null;
+  /** @nullable */
+  firstName: string | null;
+  /** @nullable */
+  lastName: string | null;
+  budLearningPlanId: string;
+  /** @nullable */
+  currentStatusDesc: string | null;
+}
+
+export interface BudLearnerLinkBackfillRunStatus {
+  /** @nullable */
+  lastAttemptedAt: string | null;
+  /** @nullable */
+  lastTriggeredBy: number | null;
+  /** @nullable */
+  lastSucceededAt: string | null;
+  /** @nullable */
+  lastCreatedCount: number | null;
+  /**
+     * Set only when the LAST attempt failed; cleared on the next success. Never affects lastSucceededAt/lastCreatedCount, which always reflect the last successful run.
+     * @nullable
+     */
+  lastError: string | null;
+}
+
+export interface BudLearnerLinkBackfillPreview {
+  /** Currently, unambiguously matched learners with no bud_learner_link row -- recomputed fresh on every call, not stored. */
+  eligibleCount: number;
+  /** Up to the first 20 eligible learners, for a sanity check before running the backfill. */
+  sample: BudLearnerLinkBackfillCandidate[];
+  status: BudLearnerLinkBackfillRunStatus;
+}
+
 export interface OrganisationReportResponse {
   activeLearners: number;
   activeTutors: number;
