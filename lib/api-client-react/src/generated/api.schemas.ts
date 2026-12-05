@@ -1917,6 +1917,49 @@ export interface BudLearnerLinkBackfillPreview {
   status: BudLearnerLinkBackfillRunStatus;
 }
 
+export type BudLearnerLinkStatusDriftCurrentStatus = typeof BudLearnerLinkStatusDriftCurrentStatus[keyof typeof BudLearnerLinkStatusDriftCurrentStatus];
+
+
+export const BudLearnerLinkStatusDriftCurrentStatus = {
+  active: 'active',
+  paused: 'paused',
+  withdrawn: 'withdrawn',
+  completed: 'completed',
+} as const;
+
+/**
+ * What learners.status would be if acceptedBudStatusDesc were applied now -- always different from currentStatus.
+ */
+export type BudLearnerLinkStatusDriftBudImpliedStatus = typeof BudLearnerLinkStatusDriftBudImpliedStatus[keyof typeof BudLearnerLinkStatusDriftBudImpliedStatus];
+
+
+export const BudLearnerLinkStatusDriftBudImpliedStatus = {
+  active: 'active',
+  paused: 'paused',
+  withdrawn: 'withdrawn',
+  completed: 'completed',
+} as const;
+
+export interface BudLearnerLinkStatusDrift {
+  internalLearnerId: number;
+  /** @nullable */
+  learnerRef: string | null;
+  /** @nullable */
+  firstName: string | null;
+  /** @nullable */
+  lastName: string | null;
+  currentStatus: BudLearnerLinkStatusDriftCurrentStatus;
+  /** @nullable */
+  acceptedBudStatusDesc: string | null;
+  budLearningPlanId: string;
+  /** What learners.status would be if acceptedBudStatusDesc were applied now -- always different from currentStatus. */
+  budImpliedStatus: BudLearnerLinkStatusDriftBudImpliedStatus;
+}
+
+export interface BudLearnerLinkStatusDriftList {
+  items: BudLearnerLinkStatusDrift[];
+}
+
 export interface OrganisationReportResponse {
   activeLearners: number;
   activeTutors: number;

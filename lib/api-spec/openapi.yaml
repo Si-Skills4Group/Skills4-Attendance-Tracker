@@ -3960,6 +3960,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /bud-learner-link-backfill/status-drift:
+    get:
+      operationId: getBudLearnerLinkStatusDrift
+      tags: [bud-learner-link-backfill]
+      description: >-
+        Admin only, READ-ONLY, one-off diagnostic: learners whose
+        bud_learner_link accepted baseline implies a different
+        learners.status than they currently hold -- this can only arise for
+        a learner whose link was created by POST /bud-learner-link-backfill/run
+        from an already-drifted Bud status, which is now accepted as the
+        baseline and so will never be flagged by ordinary sync. Never
+        writes anything, and never grows under normal day-to-day operation.
+      responses:
+        "200":
+          description: Status-drift list (admin only)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BudLearnerLinkStatusDriftList" }
+        "403":
+          description: Administrator access required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
   /bud-sync/status:
     get:
       operationId: getBudSyncStatus
@@ -7297,6 +7320,30 @@ components:
           description: Up to the first 20 eligible learners, for a sanity check before running the backfill.
           items: { $ref: "#/components/schemas/BudLearnerLinkBackfillCandidate" }
         status: { $ref: "#/components/schemas/BudLearnerLinkBackfillRunStatus" }
+
+    BudLearnerLinkStatusDrift:
+      type: object
+      required: [internalLearnerId, learnerRef, firstName, lastName, currentStatus, acceptedBudStatusDesc, budLearningPlanId, budImpliedStatus]
+      properties:
+        internalLearnerId: { type: integer }
+        learnerRef: { type: ["string", "null"] }
+        firstName: { type: ["string", "null"] }
+        lastName: { type: ["string", "null"] }
+        currentStatus: { type: string, enum: [active, paused, withdrawn, completed] }
+        acceptedBudStatusDesc: { type: ["string", "null"] }
+        budLearningPlanId: { type: string }
+        budImpliedStatus:
+          type: string
+          enum: [active, paused, withdrawn, completed]
+          description: What learners.status would be if acceptedBudStatusDesc were applied now -- always different from currentStatus.
+
+    BudLearnerLinkStatusDriftList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/BudLearnerLinkStatusDrift" }
 
     OrganisationReportResponse:
       type: object

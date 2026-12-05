@@ -9,6 +9,7 @@ import BudLearnerLinkBackfillPage from './bud-learner-link-backfill';
 let mockCurrentUser: any;
 let mockStatus: any;
 let mockRunMutate: any;
+let mockDrift: any;
 
 vi.mock('@workspace/api-client-react', () => ({
   useGetCurrentUser: () => mockCurrentUser,
@@ -18,6 +19,8 @@ vi.mock('@workspace/api-client-react', () => ({
     mutate: () => mockRunMutate(opts),
     isPending: false,
   }),
+  useGetBudLearnerLinkStatusDrift: () => mockDrift,
+  getGetBudLearnerLinkStatusDriftQueryKey: () => ['budLearnerLinkStatusDrift'],
 }));
 
 function renderPage() {
@@ -31,6 +34,7 @@ function renderPage() {
 
 beforeEach(() => {
   mockRunMutate = vi.fn();
+  mockDrift = { data: { items: [] }, isLoading: false };
   mockStatus = {
     data: {
       eligibleCount: 1,
@@ -104,5 +108,31 @@ describe('BudLearnerLinkBackfillPage', () => {
     expect(screen.getByText(/simulated backfill failure/i)).toBeInTheDocument();
     expect(screen.getByText(/last successful run:/i)).toBeInTheDocument();
     expect(screen.getByText('Charlotte Mais')).toBeInTheDocument();
+  });
+
+  it('does not show a status review section when there is no drift', () => {
+    mockCurrentUser = { data: { firstName: 'Alex', role: 'admin', tutorId: null } };
+    renderPage();
+    expect(screen.queryByText(/manual status review/i)).not.toBeInTheDocument();
+  });
+
+  it('shows learners needing manual status review, linked to their learner page', () => {
+    mockCurrentUser = { data: { firstName: 'Alex', role: 'admin', tutorId: null } };
+    mockDrift = {
+      data: {
+        items: [{
+          internalLearnerId: 2201, learnerRef: 'BUD000999111', firstName: 'Jordan', lastName: 'Price',
+          currentStatus: 'active', acceptedBudStatusDesc: 'Withdrawn', budLearningPlanId: 'PLAN-JORDAN',
+          budImpliedStatus: 'withdrawn',
+        }],
+      },
+      isLoading: false,
+    };
+    renderPage();
+    expect(screen.getByText(/manual status review \(1\)/i)).toBeInTheDocument();
+    const link = screen.getByText('Jordan Price').closest('a');
+    expect(link).toHaveAttribute('href', '/learners/2201');
+    expect(screen.getByText('active')).toBeInTheDocument();
+    expect(screen.getByText('withdrawn')).toBeInTheDocument();
   });
 });

@@ -57,6 +57,7 @@ import type {
   AuditLogListResponse,
   AuthUser,
   BudLearnerLinkBackfillPreview,
+  BudLearnerLinkStatusDriftList,
   BudMissingSourceExceptionList,
   BudMissingSourceRefreshStatus,
   BudSyncBaseline,
@@ -11094,6 +11095,80 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getRunBudLearnerLinkBackfillMutationOptions(options));
     }
+
+export const getGetBudLearnerLinkStatusDriftUrl = () => {
+
+
+
+
+  return `/api/bud-learner-link-backfill/status-drift`
+}
+
+/**
+ * Admin only, READ-ONLY, one-off diagnostic: learners whose bud_learner_link accepted baseline implies a different learners.status than they currently hold -- this can only arise for a learner whose link was created by POST /bud-learner-link-backfill/run from an already-drifted Bud status, which is now accepted as the baseline and so will never be flagged by ordinary sync. Never writes anything, and never grows under normal day-to-day operation.
+ */
+export const getBudLearnerLinkStatusDrift = async ( options?: RequestInit): Promise<BudLearnerLinkStatusDriftList> => {
+
+  return customFetch<BudLearnerLinkStatusDriftList>(getGetBudLearnerLinkStatusDriftUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBudLearnerLinkStatusDriftQueryKey = () => {
+    return [
+    `/api/bud-learner-link-backfill/status-drift`
+    ] as const;
+    }
+
+
+export const getGetBudLearnerLinkStatusDriftQueryOptions = <TData = Awaited<ReturnType<typeof getBudLearnerLinkStatusDrift>>, TError = ErrorType<ErrorResponse>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBudLearnerLinkStatusDrift>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBudLearnerLinkStatusDriftQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBudLearnerLinkStatusDrift>>> = ({ signal }) => getBudLearnerLinkStatusDrift({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBudLearnerLinkStatusDrift>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBudLearnerLinkStatusDriftQueryResult = NonNullable<Awaited<ReturnType<typeof getBudLearnerLinkStatusDrift>>>
+export type GetBudLearnerLinkStatusDriftQueryError = ErrorType<ErrorResponse>
+
+
+
+export function useGetBudLearnerLinkStatusDrift<TData = Awaited<ReturnType<typeof getBudLearnerLinkStatusDrift>>, TError = ErrorType<ErrorResponse>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBudLearnerLinkStatusDrift>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBudLearnerLinkStatusDriftQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetBudSyncStatusUrl = () => {
 
