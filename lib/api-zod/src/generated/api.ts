@@ -2707,7 +2707,8 @@ export const GetAttendanceSessionResponse = zod.object({
   "overrideReason": zod.string().nullable(),
   "lastEditedBy": zod.number().nullable(),
   "lastEditedByName": zod.string().nullable(),
-  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.')
+  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.'),
+  "inclusionConcernSeverity": zod.string().nullable().describe('Same source and visibility as Learner.inclusionConcernSeverity.')
 }))
 })
 
@@ -2853,7 +2854,8 @@ export const GetSessionExpectedLearnersResponseItem = zod.object({
   "learnerId": zod.number(),
   "learnerName": zod.string(),
   "learnerRef": zod.string().optional(),
-  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
+  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.'),
+  "inclusionConcernSeverity": zod.string().nullish().describe('Same source and visibility as Learner.inclusionConcernSeverity -- only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
 })
 export const GetSessionExpectedLearnersResponse = zod.array(GetSessionExpectedLearnersResponseItem)
 
@@ -2921,38 +2923,44 @@ export const RefreshSessionRegisterResponse = zod.union([zod.object({
   "learnerId": zod.number(),
   "learnerName": zod.string(),
   "learnerRef": zod.string().optional(),
-  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
+  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.'),
+  "inclusionConcernSeverity": zod.string().nullish().describe('Same source and visibility as Learner.inclusionConcernSeverity -- only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
 })),
   "toRemove": zod.array(zod.object({
   "learnerId": zod.number(),
   "learnerName": zod.string(),
   "learnerRef": zod.string().optional(),
-  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
+  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.'),
+  "inclusionConcernSeverity": zod.string().nullish().describe('Same source and visibility as Learner.inclusionConcernSeverity -- only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
 })),
   "blocked": zod.array(zod.object({
   "learnerId": zod.number(),
   "learnerName": zod.string(),
   "learnerRef": zod.string().optional(),
-  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
+  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.'),
+  "inclusionConcernSeverity": zod.string().nullish().describe('Same source and visibility as Learner.inclusionConcernSeverity -- only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
 }))
 }),zod.object({
   "added": zod.array(zod.object({
   "learnerId": zod.number(),
   "learnerName": zod.string(),
   "learnerRef": zod.string().optional(),
-  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
+  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.'),
+  "inclusionConcernSeverity": zod.string().nullish().describe('Same source and visibility as Learner.inclusionConcernSeverity -- only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
 })),
   "removed": zod.array(zod.object({
   "learnerId": zod.number(),
   "learnerName": zod.string(),
   "learnerRef": zod.string().optional(),
-  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
+  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.'),
+  "inclusionConcernSeverity": zod.string().nullish().describe('Same source and visibility as Learner.inclusionConcernSeverity -- only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
 })),
   "blocked": zod.array(zod.object({
   "learnerId": zod.number(),
   "learnerName": zod.string(),
   "learnerRef": zod.string().optional(),
-  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
+  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).optional().describe('Only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.'),
+  "inclusionConcernSeverity": zod.string().nullish().describe('Same source and visibility as Learner.inclusionConcernSeverity -- only present on the plain \"who\'s expected\" listing, not on a refresh diff\'s toAdd\/toRemove\/blocked entries.')
 }))
 })])
 
@@ -3036,7 +3044,8 @@ export const SaveAttendanceRegisterResponse = zod.object({
   "overrideReason": zod.string().nullable(),
   "lastEditedBy": zod.number().nullable(),
   "lastEditedByName": zod.string().nullable(),
-  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.')
+  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.'),
+  "inclusionConcernSeverity": zod.string().nullable().describe('Same source and visibility as Learner.inclusionConcernSeverity.')
 }))
 })
 
@@ -3103,7 +3112,8 @@ export const CompleteRegisterResponse = zod.object({
   "overrideReason": zod.string().nullable(),
   "lastEditedBy": zod.number().nullable(),
   "lastEditedByName": zod.string().nullable(),
-  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.')
+  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.'),
+  "inclusionConcernSeverity": zod.string().nullable().describe('Same source and visibility as Learner.inclusionConcernSeverity.')
 }))
 })
 
@@ -3392,7 +3402,8 @@ export const MarkAllPresentResponse = zod.object({
   "overrideReason": zod.string().nullable(),
   "lastEditedBy": zod.number().nullable(),
   "lastEditedByName": zod.string().nullable(),
-  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.')
+  "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.'),
+  "inclusionConcernSeverity": zod.string().nullable().describe('Same source and visibility as Learner.inclusionConcernSeverity.')
 }))
 })
 

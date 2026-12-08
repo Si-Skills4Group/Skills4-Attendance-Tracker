@@ -25,6 +25,7 @@ from ..cover_tutor_lib import (
     validate_cover_reason,
 )
 from ..db import get_cursor
+from ..inclusion_lib import inclusion_concern_severity_sql
 from ..rate_limit import check_and_record_rate_limit
 from ..secondary_enrollment_lib import functional_skills_subjects_sql
 from ..session_generation_lib import Occurrence, generate_sessions, preview_generated_sessions
@@ -446,7 +447,8 @@ def get_attendance_session(session_id: int, session: dict = Depends(require_auth
                    ar.minutes_late AS "minutesLate", ar.notes, ar.override_reason AS "overrideReason",
                    ar.last_edited_by AS "lastEditedBy",
                    CASE WHEN u.id IS NULL THEN NULL ELSE concat(u.first_name, ' ', u.last_name) END AS "lastEditedByName",
-                   {functional_skills_subjects_sql("l.id")} AS "functionalSkillsSubjects"
+                   {functional_skills_subjects_sql("l.id")} AS "functionalSkillsSubjects",
+                   {inclusion_concern_severity_sql("l.learner_ref")} AS "inclusionConcernSeverity"
             FROM session_expected_learners sel
             JOIN learners l ON l.id = sel.learner_id
             LEFT JOIN attendance_records ar ON ar.learner_id = l.id AND ar.session_id = %s
@@ -481,7 +483,8 @@ def get_session_expected_learners(session_id: int, session: dict = Depends(requi
             f"""
             SELECT l.id AS "learnerId", concat(l.first_name, ' ', l.last_name) AS "learnerName",
                    l.learner_ref AS "learnerRef",
-                   {functional_skills_subjects_sql("l.id")} AS "functionalSkillsSubjects"
+                   {functional_skills_subjects_sql("l.id")} AS "functionalSkillsSubjects",
+                   {inclusion_concern_severity_sql("l.learner_ref")} AS "inclusionConcernSeverity"
             FROM session_expected_learners sel
             JOIN learners l ON l.id = sel.learner_id
             WHERE sel.session_id = %s
