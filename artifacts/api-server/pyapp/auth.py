@@ -288,6 +288,21 @@ def require_inclusion_access(request: Request) -> dict[str, Any]:
     return session
 
 
+def session_can_view_inclusion_data(session: dict[str, Any]) -> bool:
+    """Non-raising, non-audited counterpart to require_inclusion_access's
+    grant check -- for a caller that wants to quietly shape a response (e.g.
+    whether to include the inclusionConcernSeverity flag on the learners
+    list/detail) rather than block access outright. An ordinary tutor
+    viewing the learners list without the canViewInclusionData grant is not
+    an authorization violation worth auditing -- unlike actually hitting one
+    of the gated Inclusion data routes, which require_inclusion_access
+    still protects exactly as before."""
+    with get_cursor() as cur:
+        cur.execute(f"{USER_SELECT} WHERE id = %s", (session.get("userId"),))
+        row = cur.fetchone()
+    return bool(row and row["active"] and row["canViewInclusionData"])
+
+
 def require_inclusion_data_officer(request: Request) -> dict[str, Any]:
     """Gates granting/revoking can_view_inclusion_data itself. Deliberately
     not require_admin -- any admin can change roles or deactivate users,

@@ -4,10 +4,10 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
-from ..auth import deny_object_access, require_admin, require_auth, require_learner_access
+from ..auth import deny_object_access, require_admin, require_auth, require_learner_access, session_can_view_inclusion_data
 from ..audit import write_audit_log
 from ..db import get_cursor
-from ..learners_query import LEARNERS_WITH_NAMES_SELECT
+from ..learners_query import LEARNERS_WITH_NAMES_SELECT, learners_with_names_select
 from ..scheduled_allocations_lib import apply_due_scheduled_allocations
 
 router = APIRouter(tags=["learners"])
@@ -143,10 +143,11 @@ def list_learners(
         params.append(cohortId)
 
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    select = learners_with_names_select(session_can_view_inclusion_data(session))
     with get_cursor() as cur:
         apply_due_scheduled_allocations(cur)
         cur.execute(
-            f"{LEARNERS_WITH_NAMES_SELECT} {where} LIMIT %s OFFSET %s",
+            f"{select} {where} LIMIT %s OFFSET %s",
             [*params, pageSize, (page - 1) * pageSize],
         )
         items = cur.fetchall()
@@ -215,9 +216,10 @@ def create_learner(payload: LearnerInput, request: Request, session: dict = Depe
 
 @router.get("/learners/{learner_id}")
 def get_learner(learner_id: int, session: dict = Depends(require_auth)):
+    select = learners_with_names_select(session_can_view_inclusion_data(session))
     with get_cursor() as cur:
         apply_due_scheduled_allocations(cur)
-        cur.execute(f"{LEARNERS_WITH_NAMES_SELECT} WHERE l.id = %s AND l.deleted_at IS NULL", (learner_id,))
+        cur.execute(f"{select} WHERE l.id = %s AND l.deleted_at IS NULL", (learner_id,))
         learner = cur.fetchone()
     if not learner:
         raise HTTPException(status_code=404, detail="Learner not found")

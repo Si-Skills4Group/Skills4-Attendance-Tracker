@@ -44,6 +44,29 @@ _BARRIER_SELECT = """
 """
 
 
+def inclusion_concern_severity_sql(learner_ref_column: str) -> str:
+    """SQL fragment (scalar subquery): the severity ('High'/'Medium'/'Low')
+    of this learner's most severe currently-OPEN Inclusion concern, or NULL
+    when they have none -- the source for a flag next to a learner's name
+    on the learners list (mirrors secondary_enrollment_lib's
+    functional_skills_subjects_sql, which plays the same "badge next to the
+    name" role for Functional Skills). Deliberately just the single worst
+    severity, never every open concern or any free-text detail -- the full
+    picture stays behind the gated Inclusion Concerns report. The caller
+    MUST only include this fragment in a query whose result goes to a
+    session that has already been confirmed to hold canViewInclusionData
+    (see auth.session_can_view_inclusion_data) -- this fragment has no
+    access control of its own. `learner_ref_column` must be a trusted SQL
+    column reference composed by the caller, never raw user input."""
+    return f"""(
+        SELECT c.severity
+        FROM bud_inclusion_concern c
+        WHERE c.learner_reference = {learner_ref_column} AND c.status = 'Open'
+        ORDER BY CASE c.severity WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 WHEN 'Low' THEN 3 ELSE 4 END, c.id
+        LIMIT 1
+    )"""
+
+
 def list_concerns(
     cur,
     learner_reference: str | None,

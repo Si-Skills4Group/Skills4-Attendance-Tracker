@@ -5330,6 +5330,7 @@ components:
           cohortName,
           externalSystemId,
           functionalSkillsSubjects,
+          inclusionConcernSeverity,
           createdAt,
           updatedAt,
         ]
@@ -5359,6 +5360,14 @@ components:
           description: >-
             Distinct subjects of this learner's currently active Functional
             Skills secondary enrollments -- empty when they have none.
+        inclusionConcernSeverity:
+          type: ["string", "null"]
+          description: >-
+            Severity ('High'/'Medium'/'Low') of this learner's most severe
+            OPEN Inclusion concern, for a flag next to their name -- null
+            when they have none, or when the requesting user doesn't hold
+            the Inclusion data grant (canViewInclusionData), regardless of
+            whether a concern actually exists.
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
 
