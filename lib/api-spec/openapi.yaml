@@ -6525,6 +6525,12 @@ components:
           description: >-
             Only present on the plain "who's expected" listing, not on a
             refresh diff's toAdd/toRemove/blocked entries.
+        inclusionConcernSeverity:
+          type: ["string", "null"]
+          description: >-
+            Same source and visibility as Learner.inclusionConcernSeverity --
+            only present on the plain "who's expected" listing, not on a
+            refresh diff's toAdd/toRemove/blocked entries.
 
     RegisterRefreshDiff:
       type: object
@@ -6570,6 +6576,7 @@ components:
           lastEditedBy,
           lastEditedByName,
           functionalSkillsSubjects,
+          inclusionConcernSeverity,
         ]
       properties:
         recordId: { type: ["integer", "null"] }
@@ -6592,6 +6599,9 @@ components:
           description: >-
             Distinct subjects of this learner's currently active Functional
             Skills secondary enrollments -- empty when they have none.
+        inclusionConcernSeverity:
+          type: ["string", "null"]
+          description: Same source and visibility as Learner.inclusionConcernSeverity.
 
     RegisterEntryInput:
       type: object

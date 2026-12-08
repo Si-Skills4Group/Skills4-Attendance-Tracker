@@ -13,4 +13,9 @@ export interface ExpectedLearner {
   learnerRef?: string;
   /** Only present on the plain "who's expected" listing, not on a refresh diff's toAdd/toRemove/blocked entries. */
   functionalSkillsSubjects?: FunctionalSkillsSubject[];
+  /**
+     * Same source and visibility as Learner.inclusionConcernSeverity -- only present on the plain "who's expected" listing, not on a refresh diff's toAdd/toRemove/blocked entries.
+     * @nullable
+     */
+  inclusionConcernSeverity?: string | null;
 }

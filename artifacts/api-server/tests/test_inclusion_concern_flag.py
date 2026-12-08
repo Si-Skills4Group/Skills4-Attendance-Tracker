@@ -1,13 +1,17 @@
 """inclusionConcernSeverity: a small flag/badge next to a learner's name on
-the Learners directory, mirroring functionalSkillsSubjects (see
-test_functional_skills_flag.py). Deliberately visible to every user
-regardless of the canViewInclusionData grant that gates the rest of
-Inclusion data (see auth.require_inclusion_access's own docstring) -- it
-only flags that a learner has an open concern and how severe, never what
-it is. Backed by inclusion_lib.inclusion_concern_severity_sql, wired
-unconditionally into learners_query.LEARNERS_WITH_NAMES_SELECT."""
+the Learners directory and the attendance register, mirroring
+functionalSkillsSubjects (see test_functional_skills_flag.py). Deliberately
+visible to every user regardless of the canViewInclusionData grant that
+gates the rest of Inclusion data (see auth.require_inclusion_access's own
+docstring) -- it only flags that a learner has an open concern and how
+severe, never what it is. Backed by inclusion_lib.inclusion_concern_severity_sql,
+wired unconditionally into learners_query.LEARNERS_WITH_NAMES_SELECT and
+routers/attendance.py's register/expected-learners queries."""
+import datetime
+
 import pytest
 
+from pyapp.routers.attendance import AttendanceSessionInput, create_attendance_session, get_attendance_session, get_session_expected_learners
 from pyapp.routers.learners import get_learner, list_learners
 
 
@@ -106,3 +110,30 @@ class TestInclusionConcernSeverityOnLearnerLists:
 
         result = get_learner(learner["id"], session=admin_user)
         assert result["inclusionConcernSeverity"] == "High"
+
+
+class TestInclusionConcernSeverityOnRegisterRoster:
+    def test_shows_on_the_register_and_expected_learners_endpoints(
+        self, db, admin_user, request_factory, cohort_factory, learner_factory, concern_factory,
+    ):
+        cohort = cohort_factory()
+        learner = learner_factory(cohort_id=cohort["id"], start_date="2026-01-01")
+        concern_factory(learner_reference=learner["learner_ref"], severity="High", status="Open")
+
+        session = create_attendance_session(
+            AttendanceSessionInput(
+                cohortId=cohort["id"], sessionDate=datetime.date(2026, 2, 1),
+                plannedStartTime="09:00", plannedEndTime="16:00", plannedDurationHours=7,
+                title="Session",
+            ),
+            request_factory(), admin_user,
+        )
+
+        register = get_attendance_session(session["id"], admin_user)
+        assert register["entries"][0]["inclusionConcernSeverity"] == "High"
+
+        expected = get_session_expected_learners(session["id"], admin_user)
+        assert expected[0]["inclusionConcernSeverity"] == "High"
+
+        db.execute("DELETE FROM session_expected_learners WHERE session_id = %s", (session["id"],))
+        db.execute("DELETE FROM attendance_sessions WHERE id = %s", (session["id"],))

@@ -44,7 +44,7 @@ import {
   ChevronDown, Lock, Unlock, ShieldCheck, AlertTriangle, Trash2, UserCog, UserX,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
-import { RegisterStatusBadge, FunctionalSkillsBadges } from "@/components/status-badges";
+import { RegisterStatusBadge, FunctionalSkillsBadges, InclusionConcernBadge } from "@/components/status-badges";
 import { RegisterHistoryPanel } from "@/components/register-history-panel";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetAttendanceSessionQueryKey } from "@workspace/api-client-react";
@@ -994,6 +994,7 @@ export default function RegisterPage() {
                       <div className="font-medium text-sm flex items-center gap-2">
                         {entry.learnerName}
                         <FunctionalSkillsBadges subjects={entry.functionalSkillsSubjects} />
+                        <InclusionConcernBadge severity={entry.inclusionConcernSeverity} />
                       </div>
                       <div className="text-xs text-muted-foreground font-mono mt-0.5">{entry.learnerRef}</div>
                       {isRowDirty(entry.learnerId) && (
