@@ -1073,6 +1073,7 @@ export const ListLearnersResponse = zod.object({
   "cohortName": zod.string().nullable(),
   "externalSystemId": zod.string().nullable(),
   "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.'),
+  "inclusionConcernSeverity": zod.string().nullable().describe('Severity (\'High\'\/\'Medium\'\/\'Low\') of this learner\'s most severe OPEN Inclusion concern, for a flag next to their name -- null when they have none. Unlike the rest of Inclusion data, this is visible to every user regardless of the canViewInclusionData grant: it only flags that a concern exists and how severe, never what it is.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })),
@@ -1130,6 +1131,7 @@ export const CreateLearnerResponse = zod.object({
   "cohortName": zod.string().nullable(),
   "externalSystemId": zod.string().nullable(),
   "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.'),
+  "inclusionConcernSeverity": zod.string().nullable().describe('Severity (\'High\'\/\'Medium\'\/\'Low\') of this learner\'s most severe OPEN Inclusion concern, for a flag next to their name -- null when they have none. Unlike the rest of Inclusion data, this is visible to every user regardless of the canViewInclusionData grant: it only flags that a concern exists and how severe, never what it is.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1592,6 +1594,7 @@ export const GetLearnerResponse = zod.object({
   "cohortName": zod.string().nullable(),
   "externalSystemId": zod.string().nullable(),
   "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.'),
+  "inclusionConcernSeverity": zod.string().nullable().describe('Severity (\'High\'\/\'Medium\'\/\'Low\') of this learner\'s most severe OPEN Inclusion concern, for a flag next to their name -- null when they have none. Unlike the rest of Inclusion data, this is visible to every user regardless of the canViewInclusionData grant: it only flags that a concern exists and how severe, never what it is.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1648,6 +1651,7 @@ export const UpdateLearnerResponse = zod.object({
   "cohortName": zod.string().nullable(),
   "externalSystemId": zod.string().nullable(),
   "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.'),
+  "inclusionConcernSeverity": zod.string().nullable().describe('Severity (\'High\'\/\'Medium\'\/\'Low\') of this learner\'s most severe OPEN Inclusion concern, for a flag next to their name -- null when they have none. Unlike the rest of Inclusion data, this is visible to every user regardless of the canViewInclusionData grant: it only flags that a concern exists and how severe, never what it is.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -1685,6 +1689,7 @@ export const ChangeLearnerStatusResponse = zod.object({
   "cohortName": zod.string().nullable(),
   "externalSystemId": zod.string().nullable(),
   "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.'),
+  "inclusionConcernSeverity": zod.string().nullable().describe('Severity (\'High\'\/\'Medium\'\/\'Low\') of this learner\'s most severe OPEN Inclusion concern, for a flag next to their name -- null when they have none. Unlike the rest of Inclusion data, this is visible to every user regardless of the canViewInclusionData grant: it only flags that a concern exists and how severe, never what it is.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 })
@@ -2244,6 +2249,7 @@ export const GetCohortLearnersResponseItem = zod.object({
   "cohortName": zod.string().nullable(),
   "externalSystemId": zod.string().nullable(),
   "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.'),
+  "inclusionConcernSeverity": zod.string().nullable().describe('Severity (\'High\'\/\'Medium\'\/\'Low\') of this learner\'s most severe OPEN Inclusion concern, for a flag next to their name -- null when they have none. Unlike the rest of Inclusion data, this is visible to every user regardless of the canViewInclusionData grant: it only flags that a concern exists and how severe, never what it is.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }).and(zod.object({
@@ -3655,6 +3661,7 @@ export const GetLearnerReportV2Response = zod.object({
   "cohortName": zod.string().nullable(),
   "externalSystemId": zod.string().nullable(),
   "functionalSkillsSubjects": zod.array(zod.enum(['math', 'english', 'both'])).describe('Distinct subjects of this learner\'s currently active Functional Skills secondary enrollments -- empty when they have none.'),
+  "inclusionConcernSeverity": zod.string().nullable().describe('Severity (\'High\'\/\'Medium\'\/\'Low\') of this learner\'s most severe OPEN Inclusion concern, for a flag next to their name -- null when they have none. Unlike the rest of Inclusion data, this is visible to every user regardless of the canViewInclusionData grant: it only flags that a concern exists and how severe, never what it is.'),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }),

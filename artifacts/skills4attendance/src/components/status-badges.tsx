@@ -1,7 +1,7 @@
 import * as React from "react";
 import { LearnerStatus, AttendanceStatus, SessionStatus, RegisterStatus, FunctionalSkillsSubject } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
-import { GraduationCap } from "lucide-react";
+import { GraduationCap, HeartHandshake } from "lucide-react";
 
 export function LearnerStatusBadge({ status }: { status: LearnerStatus }) {
   const variants: Record<LearnerStatus, { className: string, label: string }> = {
@@ -78,5 +78,30 @@ export function FunctionalSkillsBadges({ subjects }: { subjects?: FunctionalSkil
         );
       })}
     </span>
+  );
+}
+
+/** Next to a learner's name wherever they're listed -- flags that they
+ * have an OPEN Inclusion concern and its severity, nothing more (no title,
+ * description, or action detail -- that stays behind the gated Inclusion
+ * Concerns report). Deliberately visible to every user regardless of the
+ * Inclusion data grant: it's just awareness that a concern exists, never
+ * what it is. */
+export function InclusionConcernBadge({ severity }: { severity?: string | null }) {
+  if (!severity) return null;
+
+  const variants: Record<string, string> = {
+    High: "bg-rose-100 text-rose-800 border-rose-200",
+    Medium: "bg-amber-100 text-amber-800 border-amber-200",
+    Low: "bg-slate-100 text-slate-800 border-slate-200",
+  };
+
+  return (
+    <Badge
+      variant="outline"
+      className={`${variants[severity] ?? variants.Low} bg-opacity-50 font-medium px-1.5 py-0 text-[10px] gap-1`}
+    >
+      <HeartHandshake className="w-3 h-3" /> {severity}
+    </Badge>
   );
 }

@@ -246,6 +246,11 @@ export interface Learner {
   externalSystemId: string | null;
   /** Distinct subjects of this learner's currently active Functional Skills secondary enrollments -- empty when they have none. */
   functionalSkillsSubjects: FunctionalSkillsSubject[];
+  /**
+     * Severity ('High'/'Medium'/'Low') of this learner's most severe OPEN Inclusion concern, for a flag next to their name -- null when they have none. Unlike the rest of Inclusion data, this is visible to every user regardless of the canViewInclusionData grant: it only flags that a concern exists and how severe, never what it is.
+     * @nullable
+     */
+  inclusionConcernSeverity: string | null;
   createdAt: string;
   updatedAt: string;
 }
