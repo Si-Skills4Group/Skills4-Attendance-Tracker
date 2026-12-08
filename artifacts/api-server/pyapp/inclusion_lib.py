@@ -51,13 +51,14 @@ def inclusion_concern_severity_sql(learner_ref_column: str) -> str:
     on the learners list (mirrors secondary_enrollment_lib's
     functional_skills_subjects_sql, which plays the same "badge next to the
     name" role for Functional Skills). Deliberately just the single worst
-    severity, never every open concern or any free-text detail -- the full
-    picture stays behind the gated Inclusion Concerns report. The caller
-    MUST only include this fragment in a query whose result goes to a
-    session that has already been confirmed to hold canViewInclusionData
-    (see auth.session_can_view_inclusion_data) -- this fragment has no
-    access control of its own. `learner_ref_column` must be a trusted SQL
-    column reference composed by the caller, never raw user input."""
+    severity, never every open concern or any free-text detail. Unlike the
+    rest of this module, this is NOT gated by canViewInclusionData -- by
+    design, every user may see that a learner has an open concern and its
+    severity (so they're aware to be mindful), just not what the concern
+    actually is; the full picture (title, description, actions) stays
+    behind the gated Inclusion Concerns report. `learner_ref_column` must be
+    a trusted SQL column reference composed by the caller, never raw user
+    input."""
     return f"""(
         SELECT c.severity
         FROM bud_inclusion_concern c

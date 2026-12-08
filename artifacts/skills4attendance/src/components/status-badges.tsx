@@ -84,9 +84,9 @@ export function FunctionalSkillsBadges({ subjects }: { subjects?: FunctionalSkil
 /** Next to a learner's name wherever they're listed -- flags that they
  * have an OPEN Inclusion concern and its severity, nothing more (no title,
  * description, or action detail -- that stays behind the gated Inclusion
- * Concerns report). Only ever populated by the API for a user who already
- * holds the Inclusion data grant; absent (null/undefined) for everyone
- * else, so there's nothing to additionally gate here. */
+ * Concerns report). Deliberately visible to every user regardless of the
+ * Inclusion data grant: it's just awareness that a concern exists, never
+ * what it is. */
 export function InclusionConcernBadge({ severity }: { severity?: string | null }) {
   if (!severity) return null;
 

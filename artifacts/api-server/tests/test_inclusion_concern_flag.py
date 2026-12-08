@@ -1,12 +1,11 @@
 """inclusionConcernSeverity: a small flag/badge next to a learner's name on
 the Learners directory, mirroring functionalSkillsSubjects (see
-test_functional_skills_flag.py) -- except gated behind the same per-user
-canViewInclusionData grant as the rest of the Inclusion data routes (see
-auth.require_inclusion_access's own docstring), since even just a severity
-level reveals the presence of a safeguarding concern. Backed by
-inclusion_lib.inclusion_concern_severity_sql, wired into
-learners_query.learners_with_names_select and only switched on for a
-session auth.session_can_view_inclusion_data confirms holds the grant."""
+test_functional_skills_flag.py). Deliberately visible to every user
+regardless of the canViewInclusionData grant that gates the rest of
+Inclusion data (see auth.require_inclusion_access's own docstring) -- it
+only flags that a learner has an open concern and how severe, never what
+it is. Backed by inclusion_lib.inclusion_concern_severity_sql, wired
+unconditionally into learners_query.LEARNERS_WITH_NAMES_SELECT."""
 import pytest
 
 from pyapp.routers.learners import get_learner, list_learners
@@ -58,40 +57,32 @@ def concern_factory(db):
         db.execute("DELETE FROM bud_inclusion_concern WHERE id = %s", (concern_id,))
 
 
-def _grant_inclusion_access(db, session):
-    db.execute("UPDATE users SET can_view_inclusion_data = true WHERE id = %s", (session["userId"],))
-
-
 class TestInclusionConcernSeverityOnLearnerLists:
     def test_null_for_a_learner_with_no_open_concern(self, db, admin_user, learner_factory):
-        _grant_inclusion_access(db, admin_user)
         learner = learner_factory()
         result = list_learners(search=learner["learner_ref"], session=admin_user)
         assert result["items"][0]["inclusionConcernSeverity"] is None
 
-    def test_shows_severity_of_an_open_concern_when_granted(
-        self, db, admin_user, learner_factory, concern_factory,
-    ):
-        _grant_inclusion_access(db, admin_user)
+    def test_shows_severity_of_an_open_concern(self, db, admin_user, learner_factory, concern_factory):
         learner = learner_factory()
         concern_factory(learner_reference=learner["learner_ref"], severity="High", status="Open")
 
         result = list_learners(search=learner["learner_ref"], session=admin_user)
         assert result["items"][0]["inclusionConcernSeverity"] == "High"
 
-    def test_hidden_from_a_session_without_the_grant(
-        self, db, admin_user, learner_factory, concern_factory,
+    def test_visible_to_a_tutor_with_no_inclusion_data_grant(
+        self, db, tutor_factory, learner_factory, concern_factory,
     ):
-        # admin_user has no canViewInclusionData grant by default -- a plain
-        # admin role must not see this just by listing learners.
-        learner = learner_factory()
+        # The flag is deliberately NOT gated by canViewInclusionData -- it
+        # only says a concern exists and how severe, never what it is.
+        tutor = tutor_factory()
+        learner = learner_factory(tutor_id=tutor["tutorId"])
         concern_factory(learner_reference=learner["learner_ref"], severity="High", status="Open")
 
-        result = list_learners(search=learner["learner_ref"], session=admin_user)
-        assert result["items"][0]["inclusionConcernSeverity"] is None
+        result = list_learners(search=learner["learner_ref"], session=tutor["session"])
+        assert result["items"][0]["inclusionConcernSeverity"] == "High"
 
     def test_a_closed_concern_does_not_show(self, db, admin_user, learner_factory, concern_factory):
-        _grant_inclusion_access(db, admin_user)
         learner = learner_factory()
         concern_factory(learner_reference=learner["learner_ref"], severity="High", status="Closed")
 
@@ -101,7 +92,6 @@ class TestInclusionConcernSeverityOnLearnerLists:
     def test_the_worst_severity_wins_among_several_open_concerns(
         self, db, admin_user, learner_factory, concern_factory,
     ):
-        _grant_inclusion_access(db, admin_user)
         learner = learner_factory()
         concern_factory(learner_reference=learner["learner_ref"], severity="Low", status="Open")
         concern_factory(learner_reference=learner["learner_ref"], severity="High", status="Open")
@@ -110,15 +100,9 @@ class TestInclusionConcernSeverityOnLearnerLists:
         result = list_learners(search=learner["learner_ref"], session=admin_user)
         assert result["items"][0]["inclusionConcernSeverity"] == "High"
 
-    def test_get_learner_respects_the_same_grant(
-        self, db, admin_user, learner_factory, concern_factory,
-    ):
+    def test_get_learner_also_shows_it(self, db, admin_user, learner_factory, concern_factory):
         learner = learner_factory()
         concern_factory(learner_reference=learner["learner_ref"], severity="High", status="Open")
 
-        denied = get_learner(learner["id"], session=admin_user)
-        assert denied["inclusionConcernSeverity"] is None
-
-        _grant_inclusion_access(db, admin_user)
-        allowed = get_learner(learner["id"], session=admin_user)
-        assert allowed["inclusionConcernSeverity"] == "High"
+        result = get_learner(learner["id"], session=admin_user)
+        assert result["inclusionConcernSeverity"] == "High"
