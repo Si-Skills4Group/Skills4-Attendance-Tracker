@@ -217,7 +217,7 @@ class WriteMirrorRowsTests(unittest.TestCase):
         with patch.dict(sys.modules, {"psycopg": psycopg_module}):
             sync.write_mirror_rows("postgresql://fake", mirror_rows)
 
-        psycopg_module.connect.assert_called_once_with("postgresql://fake", autocommit=False)
+        psycopg_module.connect.assert_called_once_with("postgresql://fake", autocommit=False, connect_timeout=10)
         delete_call = cursor.execute.call_args_list[0]
         self.assertIn("DELETE FROM bud_functional_skill_progress", delete_call.args[0])
         cursor.executemany.assert_called_once()
