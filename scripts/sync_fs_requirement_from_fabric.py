@@ -121,10 +121,31 @@ def _derive_subject_level(functional_skill: str) -> tuple[str, int]:
     return subject, level
 
 
+# Confirmed via direct Fabric query (2026-12-10) that _status_category now
+# emits 'unmapped' for two functional_skill_status values the source's own
+# categorisation doesn't recognise -- bud_functional_skill_progress's check
+# constraint only allows 'exempt'/'percentage'/'complete'/'unknown', so an
+# unmapped row would otherwise fail the whole table's single-transaction
+# write, not just itself. 'Achieved' (515 of 15,696 rows that day) clearly
+# means the learner passed -- treated as 'complete', same as any other
+# inactive status. 'NoAchieve' (1 row) is ambiguous, so it's treated
+# conservatively as 'unknown' (still counts as requiring tuition) rather
+# than guessed as inactive.
+_UNMAPPED_STATUS_OVERRIDES = {"Achieved": "complete"}
+
+
+def _resolve_status_category(functional_skill_status: str, status_category: str) -> str:
+    if status_category != "unmapped":
+        return status_category
+    return _UNMAPPED_STATUS_OVERRIDES.get(functional_skill_status, "unknown")
+
+
 def derive_mirror_rows(fabric_rows: list[dict]) -> list[dict]:
     """Pure transform: Fabric raw rows -> bud_functional_skill_progress
     rows. status_category/progress_ratio are passed through verbatim from
-    the source's own precomputed columns, never re-derived here."""
+    the source's own precomputed columns -- except 'unmapped', which
+    _resolve_status_category remaps to a category our schema actually
+    accepts (see its docstring)."""
     mirror_rows = []
     for row in fabric_rows:
         subject, level = _derive_subject_level(row["functional_skill"])
@@ -134,7 +155,7 @@ def derive_mirror_rows(fabric_rows: list[dict]) -> list[dict]:
             "subject": subject,
             "level": level,
             "functional_skill_status": row["functional_skill_status"],
-            "status_category": row["_status_category"],
+            "status_category": _resolve_status_category(row["functional_skill_status"], row["_status_category"]),
             "progress_ratio": row["_progress_ratio"],
             "synced_at": row["_ingested_at"],
         })
@@ -170,12 +191,38 @@ def fetch_fabric_rows() -> list[dict]:
     return rows
 
 
+def _connect_with_retry(database_url: str, *, attempts: int = 3, delay_seconds: float = 5.0):
+    """Azure Postgres has twice timed out a fresh connection attempt here in
+    production (psycopg.errors.ConnectionTimeout, seen on the sibling
+    sync_inclusion_from_fabric.py script, which hits the same database
+    right after the same kind of several-minute Fabric read) and both
+    times it was gone on a bare retry moments later -- a transient
+    connection-level hiccup, not a real problem with the database or this
+    script. Retries only the CONNECT itself, and only
+    psycopg.OperationalError (the base class ConnectionTimeout and similar
+    transient failures share) -- a genuine data error during the write
+    (e.g. CheckViolation) is a different exception branch entirely and
+    must still fail immediately, never retried into the same bad row
+    three times."""
+    import time
+
+    import psycopg
+
+    last_error: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            return psycopg.connect(database_url, autocommit=False)
+        except psycopg.OperationalError as exc:
+            last_error = exc
+            if attempt < attempts:
+                time.sleep(delay_seconds)
+    raise last_error
+
+
 def write_mirror_rows(database_url: str, mirror_rows: list[dict]) -> None:
     """One transaction: DELETE + bulk INSERT -- bud_functional_skill_progress
     is explicitly disposable/fully-overwritable, never authoritative data."""
-    import psycopg
-
-    with psycopg.connect(database_url, autocommit=False) as connection:
+    with _connect_with_retry(database_url) as connection:
         with connection.cursor() as cursor:
             cursor.execute("DELETE FROM bud_functional_skill_progress")
             if mirror_rows:
