@@ -191,19 +191,30 @@ def fetch_fabric_rows() -> list[dict]:
     return rows
 
 
-def _connect_with_retry(database_url: str, *, attempts: int = 3, delay_seconds: float = 5.0):
-    """Azure Postgres has twice timed out a fresh connection attempt here in
-    production (psycopg.errors.ConnectionTimeout, seen on the sibling
-    sync_inclusion_from_fabric.py script, which hits the same database
-    right after the same kind of several-minute Fabric read) and both
-    times it was gone on a bare retry moments later -- a transient
-    connection-level hiccup, not a real problem with the database or this
-    script. Retries only the CONNECT itself, and only
-    psycopg.OperationalError (the base class ConnectionTimeout and similar
-    transient failures share) -- a genuine data error during the write
-    (e.g. CheckViolation) is a different exception branch entirely and
-    must still fail immediately, never retried into the same bad row
-    three times."""
+def _connect_with_retry(
+    database_url: str, *, attempts: int = 6, connect_timeout_seconds: int = 10, delay_seconds: float = 10.0,
+):
+    """Azure Postgres has repeatedly timed out a fresh connection attempt
+    here in production (psycopg.errors.ConnectionTimeout, seen on the
+    sibling sync_inclusion_from_fabric.py script, which hits the same
+    database right after the same kind of several-minute Fabric read) --
+    but confirmed via the server's own active_connections/
+    connections_failed metrics (checked directly in Azure Monitor for one
+    such incident) that the server never even sees these attempts: it
+    stays healthy throughout with zero recorded failed connections. So
+    this is a network-path hiccup between the GitHub Actions runner and
+    Azure, not a database-side problem -- and with no connect_timeout set,
+    each hung attempt was taking roughly two minutes to give up (confirmed:
+    3 retries at 5s apart still took ~7 minutes total, meaning ~2 minutes
+    was spent hanging per attempt, not retrying). An explicit short
+    connect_timeout makes each attempt fail fast, which is what actually
+    buys room for enough retries to ride out a multi-minute network blip
+    without ballooning the job's total runtime. Retries only the CONNECT
+    itself, and only psycopg.OperationalError (the base class
+    ConnectionTimeout and similar transient failures share) -- a genuine
+    data error during the write (e.g. CheckViolation) is a different
+    exception branch entirely and must still fail immediately, never
+    retried into the same bad row several times."""
     import time
 
     import psycopg
@@ -211,7 +222,7 @@ def _connect_with_retry(database_url: str, *, attempts: int = 3, delay_seconds: 
     last_error: Exception | None = None
     for attempt in range(1, attempts + 1):
         try:
-            return psycopg.connect(database_url, autocommit=False)
+            return psycopg.connect(database_url, autocommit=False, connect_timeout=connect_timeout_seconds)
         except psycopg.OperationalError as exc:
             last_error = exc
             if attempt < attempts:
