@@ -251,12 +251,36 @@ def _replace_table(cursor, table: str, insert_sql: str, rows: list[dict]) -> Non
         cursor.executemany(insert_sql, rows)
 
 
+def _connect_with_retry(database_url: str, *, attempts: int = 3, delay_seconds: float = 5.0):
+    """Azure Postgres has twice timed out a fresh connection attempt here in
+    production (psycopg.errors.ConnectionTimeout), both times immediately
+    after this script's own several-minute Fabric read, and both times
+    gone on a bare retry moments later -- a transient connection-level
+    hiccup, not a real problem with the database or this script. Retries
+    only the CONNECT itself, and only psycopg.OperationalError (the base
+    class ConnectionTimeout and similar transient failures share) -- a
+    genuine data error during the write (e.g. CheckViolation) is a
+    different exception branch entirely and must still fail immediately,
+    never retried into the same bad row three times."""
+    import time
+
+    import psycopg
+
+    last_error: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            return psycopg.connect(database_url, autocommit=False)
+        except psycopg.OperationalError as exc:
+            last_error = exc
+            if attempt < attempts:
+                time.sleep(delay_seconds)
+    raise last_error
+
+
 def write_mirror_rows(
     database_url: str, concern_rows: list[dict], action_rows: list[dict], barrier_rows: list[dict]
 ) -> None:
-    import psycopg
-
-    with psycopg.connect(database_url, autocommit=False) as connection:
+    with _connect_with_retry(database_url) as connection:
         with connection.cursor() as cursor:
             _replace_table(
                 cursor, "bud_inclusion_concern",

@@ -80,6 +80,16 @@ class DeriveMirrorRowsTests(unittest.TestCase):
         with self.assertRaises(sync.SyncError):
             sync.derive_mirror_rows(rows)
 
+    def test_an_unmapped_achieved_row_is_remapped_to_complete(self):
+        rows = [_fabric_row("PLAN-1", "English - Level 2", "Achieved", "unmapped")]
+        mirror_rows = sync.derive_mirror_rows(rows)
+        self.assertEqual(mirror_rows[0]["status_category"], "complete")
+
+    def test_an_unmapped_row_with_an_unrecognised_status_falls_back_to_unknown(self):
+        rows = [_fabric_row("PLAN-1", "English - Level 2", "NoAchieve", "unmapped")]
+        mirror_rows = sync.derive_mirror_rows(rows)
+        self.assertEqual(mirror_rows[0]["status_category"], "unknown")
+
 
 def _fake_modules(cursor_rows, token="fake-token"):
     cursor = MagicMock()
@@ -125,6 +135,69 @@ class FetchFabricRowsTests(unittest.TestCase):
                 sync.fetch_fabric_rows()
 
         connection.close.assert_called_once()
+
+
+class ConnectWithRetryTests(unittest.TestCase):
+    def test_succeeds_immediately_with_no_retry_needed(self):
+        connection = MagicMock()
+        psycopg_module = types.SimpleNamespace(
+            connect=MagicMock(return_value=connection), OperationalError=Exception,
+        )
+
+        with patch.dict(sys.modules, {"psycopg": psycopg_module}), patch("time.sleep") as sleep_mock:
+            result = sync._connect_with_retry("postgresql://fake")
+
+        self.assertIs(result, connection)
+        psycopg_module.connect.assert_called_once()
+        sleep_mock.assert_not_called()
+
+    def test_retries_a_transient_operational_error_and_then_succeeds(self):
+        class FakeOperationalError(Exception):
+            pass
+
+        connection = MagicMock()
+        psycopg_module = types.SimpleNamespace(
+            connect=MagicMock(side_effect=[FakeOperationalError("connection timeout expired"), connection]),
+            OperationalError=FakeOperationalError,
+        )
+
+        with patch.dict(sys.modules, {"psycopg": psycopg_module}), patch("time.sleep") as sleep_mock:
+            result = sync._connect_with_retry("postgresql://fake", attempts=3, delay_seconds=5.0)
+
+        self.assertIs(result, connection)
+        self.assertEqual(psycopg_module.connect.call_count, 2)
+        sleep_mock.assert_called_once_with(5.0)
+
+    def test_gives_up_and_raises_after_exhausting_all_attempts(self):
+        class FakeOperationalError(Exception):
+            pass
+
+        psycopg_module = types.SimpleNamespace(
+            connect=MagicMock(side_effect=FakeOperationalError("connection timeout expired")),
+            OperationalError=FakeOperationalError,
+        )
+
+        with patch.dict(sys.modules, {"psycopg": psycopg_module}), patch("time.sleep"):
+            with self.assertRaises(FakeOperationalError):
+                sync._connect_with_retry("postgresql://fake", attempts=3, delay_seconds=0.01)
+
+        self.assertEqual(psycopg_module.connect.call_count, 3)
+
+    def test_a_non_operational_error_is_never_retried(self):
+        class FakeOperationalError(Exception):
+            pass
+
+        psycopg_module = types.SimpleNamespace(
+            connect=MagicMock(side_effect=ValueError("not a connection problem")),
+            OperationalError=FakeOperationalError,
+        )
+
+        with patch.dict(sys.modules, {"psycopg": psycopg_module}), patch("time.sleep") as sleep_mock:
+            with self.assertRaises(ValueError):
+                sync._connect_with_retry("postgresql://fake", attempts=3)
+
+        psycopg_module.connect.assert_called_once()
+        sleep_mock.assert_not_called()
 
 
 class WriteMirrorRowsTests(unittest.TestCase):
